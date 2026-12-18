@@ -1,0 +1,148 @@
+"""A wedding: guests, tables, approved rules and every plan version.
+
+This is the in-memory core the API wraps; storage (DynamoDB) only has to
+save and load these fields.
+"""
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass, field
+
+from .hall import preset_hall
+from .models import Guest, Rule, Table
+from .rules import apply_roster, plain_sentence
+from .solver import Clash, SolveResult, solve, DEFAULT_TIME_LIMIT
+
+MAKE_SPACE = "moved to make space"
+
+
+@dataclass
+class Move:
+    guest_id: str
+    name: str
+    from_table: int
+    to_table: int
+    reason: str
+
+
+@dataclass
+class Plan:
+    version: int
+    assignment: dict[str, int]
+    moves: list[Move] = field(default_factory=list)
+    rules_applied: list[str] = field(default_factory=list)
+    cancelled: list[str] = field(default_factory=list)
+    added: list[str] = field(default_factory=list)
+    optimal: bool = True
+    scores: dict[str, int] = field(default_factory=dict)
+    seconds: float = 0.0
+
+    @property
+    def label(self) -> str:
+        return "Best seating" if self.optimal else "Best seating found in the time allowed"
+
+
+class StalePlan(Exception):
+    """The plan changed since the page loaded (HTTP 409)."""
+
+
+class NoPlan(Exception):
+    """No valid plan exists (HTTP 422)."""
+
+    def __init__(self, clash: Clash):
+        super().__init__(clash.message)
+        self.clash = clash
+
+
+def new_wedding_id() -> str:
+    return secrets.token_urlsafe(16)
+
+
+@dataclass
+class Wedding:
+    id: str
+    guests: list[Guest]
+    tables: list[Table]
+    rules: list[Rule] = field(default_factory=list)
+    plans: list[Plan] = field(default_factory=list)
+
+    @classmethod
+    def create(cls, guests: list[Guest], time_limit: float = DEFAULT_TIME_LIMIT) -> "Wedding":
+        w = cls(new_wedding_id(), guests, preset_hall())
+        result = solve(guests, w.tables, [], None, time_limit)
+        if not result.ok:
+            raise NoPlan(result.clash)  # type: ignore[arg-type]
+        w.plans.append(Plan(1, result.assignment, optimal=result.optimal,  # type: ignore[arg-type]
+                            scores=result.scores, seconds=result.seconds))
+        return w
+
+    @classmethod
+    def create_sample(cls) -> "Wedding":
+        """The sample wedding, with its frozen first plan (same hall on every visit)."""
+        from .guests_csv import parse_guest_csv
+        from .sample import sample_csv, sample_plan
+        guests = parse_guest_csv(sample_csv()).guests
+        w = cls(new_wedding_id(), guests, preset_hall())
+        assignment = sample_plan()
+        assert set(assignment) == {g.id for g in guests}, "sample plan is out of date"
+        w.plans.append(Plan(1, assignment))
+        return w
+
+    @property
+    def plan(self) -> Plan:
+        return self.plans[-1]
+
+    def guest_names(self) -> dict[str, str]:
+        return {g.id: g.name for g in self.guests}
+
+    def coming(self) -> list[Guest]:
+        return [g for g in self.guests if g.status == "coming"]
+
+    def reseat(self, new_rules: list[Rule], base_version: int,
+               time_limit: float = DEFAULT_TIME_LIMIT) -> Plan:
+        """Apply newly approved rules, starting from the current plan.
+
+        Nothing is saved unless a valid plan is found.
+        """
+        if base_version != self.plan.version:
+            raise StalePlan(f"The plan is now version {self.plan.version}")
+        new_rules = [r for r in new_rules if r.status == "approved"]
+        guests, cancelled, added = apply_roster(self.guests, new_rules)
+        all_rules = self.rules + new_rules
+        previous = {gid: t for gid, t in self.plan.assignment.items()}
+
+        result: SolveResult = solve(guests, self.tables, all_rules, previous, time_limit)
+        if not result.ok:
+            raise NoPlan(result.clash)  # type: ignore[arg-type]
+
+        moves = self._moves(guests, previous, result.assignment, new_rules, added)  # type: ignore[arg-type]
+        plan = Plan(self.plan.version + 1, result.assignment, moves,  # type: ignore[arg-type]
+                    rules_applied=[r.id for r in new_rules], cancelled=cancelled, added=added,
+                    optimal=result.optimal, scores=result.scores, seconds=result.seconds)
+        self.guests, self.rules = guests, all_rules
+        self.plans.append(plan)
+        return plan
+
+    def _moves(self, guests: list[Guest], before: dict[str, int], after: dict[str, int],
+               new_rules: list[Rule], added: list[str]) -> list[Move]:
+        names = {g.id: g.name for g in guests}
+        fam = {g.id: g.family.lower() for g in guests}
+        added_fams = {fam[a] for a in added}
+        moves = []
+        for gid, new_t in after.items():
+            old_t = before.get(gid)
+            if old_t is None or old_t == new_t:
+                continue
+            reason = MAKE_SPACE
+            for r in new_rules:
+                if r.type in ("apart", "together", "near") and (
+                        gid in r.guests or fam[gid] in {f.lower() for f in r.families}):
+                    reason = plain_sentence(r, names)
+                    break
+            else:
+                if fam[gid] in added_fams and any(
+                        after.get(a) == new_t for a in added if fam[a] == fam[gid]):
+                    family = next(g.family for g in guests if g.id == gid)
+                    reason = f"Moved to sit with the new {family} guests"
+            moves.append(Move(gid, names[gid], old_t, new_t, reason))
+        return sorted(moves, key=lambda m: (m.reason == MAKE_SPACE, m.to_table, m.name))

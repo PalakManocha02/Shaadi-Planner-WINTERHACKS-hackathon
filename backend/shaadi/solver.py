@@ -1,0 +1,295 @@
+"""Seating solver (OR-Tools CP-SAT).
+
+Never broken: one table per guest, at most `capacity` guests per table,
+mobility needs at a step-free table, and every approved rule.
+
+Preferences, strongest first (strict order, never traded against each other):
+  1. move the fewest existing guests      (skipped on the first plan)
+  2. keep each family at one table        (as few tables as possible)
+  3. place elders well     near the entrance, away from the speakers
+  4. place infants well    away from the speakers, stroller space
+  5. place children well   near food, away from the hot counter
+  6. seat guests who share a tag together
+
+Strict order is achieved with one weighted objective: each level's weight is
+larger than the worst possible total of every level below it.
+"""
+from __future__ import annotations
+
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from ortools.sat.python import cp_model
+
+from .hall import ZONES
+from .models import Guest, Rule, Table
+
+DEFAULT_TIME_LIMIT = 8.0
+LEVELS = ("moves", "family_split", "elders", "infants", "children", "tags")
+
+
+@dataclass
+class Clash:
+    kind: str  # "seats_short", "step_free_short", "rule", "rules", "timeout"
+    message: str
+    seats_short: int | None = None
+    rule_id: str | None = None
+    rule_ids: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SolveResult:
+    assignment: dict[str, int] | None  # guest id -> table id
+    optimal: bool = False
+    clash: Clash | None = None
+    scores: dict[str, int] = field(default_factory=dict)
+    seconds: float = 0.0
+
+    @property
+    def ok(self) -> bool:
+        return self.assignment is not None
+
+
+def _constraint_rules(rules: list[Rule]) -> list[Rule]:
+    return [r for r in rules if r.status == "approved" and r.type in ("apart", "together", "near")]
+
+
+def precheck(guests: list[Guest], tables: list[Table]) -> Clash | None:
+    """Seat counts are checked before anything else, and reported as a number."""
+    seats = sum(t.capacity for t in tables)
+    short = len(guests) - seats
+    if short > 0:
+        return Clash("seats_short", f"{short} seat{'s' if short > 1 else ''} short",
+                     seats_short=short)
+    step_free = sum(t.capacity for t in tables if t.step_free)
+    needing = sum(1 for g in guests if g.mobility_need)
+    short = needing - step_free
+    if short > 0:
+        return Clash("step_free_short",
+                     f"{short} step-free seat{'s' if short > 1 else ''} short",
+                     seats_short=short)
+    return None
+
+
+class _Model:
+    def __init__(self, guests: list[Guest], tables: list[Table], rules: list[Rule],
+                 previous: dict[str, int] | None, with_objective: bool = True):
+        self.guests, self.tables = guests, tables
+        self.rules = _constraint_rules(rules)
+        self.previous = previous or {}
+        m = self.m = cp_model.CpModel()
+        T = [t.id for t in tables]
+        self.T = T
+        gid = {g.id for g in guests}
+
+        x = self.x = {(g.id, t): m.NewBoolVar(f"x_{g.id}_{t}") for g in guests for t in T}
+        for g in guests:
+            m.AddExactlyOne(x[g.id, t] for t in T)
+            if g.mobility_need:
+                for t in tables:
+                    if not t.step_free:
+                        m.Add(x[g.id, t.id] == 0)
+        for t in tables:
+            m.Add(sum(x[g.id, t.id] for g in guests) <= t.capacity)
+
+        by_family: dict[str, list[str]] = defaultdict(list)
+        for g in guests:
+            by_family[g.family.lower()].append(g.id)
+        self.by_family = by_family
+        self._age = {g.id: g.age_group for g in guests}
+
+        # presence[f, t] is 1 when any member of family f sits at t
+        self._presence: dict[tuple[str, int], cp_model.IntVar] = {}
+
+        def presence(key: str, members: list[str], t: int):
+            if (key, t) not in self._presence:
+                p = m.NewBoolVar(f"p_{key}_{t}")
+                for g in members:
+                    m.AddImplication(x[g, t], p)
+                self._presence[key, t] = p
+            return self._presence[key, t]
+
+        # Approved rules, each behind its own switch so a clash can name it.
+        self.switch: dict[str, cp_model.IntVar] = {}
+        for r in self.rules:
+            s = self.switch[r.id] = m.NewBoolVar(f"rule_{r.id}")
+            if r.type == "apart":
+                groups = [(f"f:{f.lower()}", by_family.get(f.lower(), [])) for f in r.families]
+                groups += [(f"g:{g}", [g]) for g in r.guests if g in gid]
+                groups = [(k, mem) for k, mem in groups if mem]
+                for t in T:
+                    ps = [presence(k, mem, t) for k, mem in groups]
+                    if len(ps) >= 2:
+                        m.Add(sum(ps) <= 1).OnlyEnforceIf(s)
+            elif r.type == "together":
+                members = [g for g in r.guests if g in gid]
+                for f in r.families:
+                    members += by_family.get(f.lower(), [])
+                for a, b in zip(members, members[1:]):
+                    for t in T:
+                        m.Add(x[a, t] == x[b, t]).OnlyEnforceIf(s)
+            elif r.type == "near":
+                zone = ZONES.get(r.zone or "", set())
+                members = [g for g in r.guests if g in gid]
+                for f in r.families:
+                    members += by_family.get(f.lower(), [])
+                for g in members:
+                    for t in T:
+                        if t not in zone:
+                            m.Add(x[g, t] == 0).OnlyEnforceIf(s)
+
+        if with_objective:
+            self._objective(presence)
+
+        # Start from the current plan: it is the plan with zero moves.
+        for g in guests:
+            p = self.previous.get(g.id)
+            if p is not None:
+                for t in T:
+                    m.AddHint(x[g.id, t], 1 if t == p else 0)
+
+    def _objective(self, presence):
+        x, T, tables = self.x, self.T, self.tables
+        by_id = {t.id: t for t in tables}
+        terms: dict[str, list] = {k: [] for k in LEVELS}
+        ub: dict[str, int] = {k: 0 for k in LEVELS}
+
+        for g in self.guests:
+            p = self.previous.get(g.id)
+            if p is not None and p in by_id:
+                terms["moves"].append(1 - x[g.id, p])
+                ub["moves"] += 1
+
+        for fam, members in self.by_family.items():
+            if len(members) > 1:
+                terms["family_split"] += [presence(f"f:{fam}", members, t) for t in T]
+                ub["family_split"] += min(len(members), len(T))
+
+        def bad(g: Guest, pred) -> list:
+            return [x[g.id, t.id] for t in tables if pred(t)]
+
+        for g in self.guests:
+            if g.age_group == "elder":
+                terms["elders"] += bad(g, lambda t: not t.near_entrance)
+                terms["elders"] += bad(g, lambda t: t.near_speakers)
+                ub["elders"] += 2
+            elif g.age_group == "infant":
+                terms["infants"] += bad(g, lambda t: t.near_speakers)
+                terms["infants"] += bad(g, lambda t: not t.stroller_space)
+                ub["infants"] += 2
+            elif g.age_group == "child":
+                terms["children"] += bad(g, lambda t: not t.near_food)
+                terms["children"] += bad(g, lambda t: t.near_hot_counter)
+                ub["children"] += 2
+
+        # Infants and children sit with a grown-up from their own family.
+        grown = {fam: [g for g in members if self._age[g] in ("adult", "elder")]
+                 for fam, members in self.by_family.items()}
+        for g in self.guests:
+            if g.age_group in ("infant", "child") and grown[g.family.lower()]:
+                alone = self.m.NewBoolVar(f"alone_{g.id}")
+                for t in T:
+                    self.m.Add(alone >= x[g.id, t] - sum(x[a, t] for a in grown[g.family.lower()]))
+                level = "infants" if g.age_group == "infant" else "children"
+                terms[level].append(alone)
+                ub[level] += 1
+
+        by_tag: dict[str, list[str]] = defaultdict(list)
+        for g in self.guests:
+            for tag in g.tags:
+                by_tag[tag].append(g.id)
+        for tag, members in by_tag.items():
+            if len(members) > 1:
+                terms["tags"] += [presence(f"t:{tag}", members, t) for t in T]
+                ub["tags"] += min(len(members), len(T))
+
+        weight, w = {}, 1
+        for level in reversed(LEVELS):
+            weight[level] = w
+            w *= ub[level] + 1
+        self.terms, self.weight = terms, weight
+        self.m.Minimize(sum(weight[k] * sum(terms[k]) for k in LEVELS if terms[k]))
+
+    def score(self, solver: cp_model.CpSolver) -> dict[str, int]:
+        return {k: int(sum(solver.Value(v) if not isinstance(v, int) else v
+                           for v in self.terms[k])) for k in LEVELS}
+
+    def assignment(self, solver: cp_model.CpSolver) -> dict[str, int]:
+        return {g.id: next(t for t in self.T if solver.Value(self.x[g.id, t]))
+                for g in self.guests}
+
+
+def _new_solver(seconds: float) -> cp_model.CpSolver:
+    s = cp_model.CpSolver()
+    s.parameters.max_time_in_seconds = seconds
+    s.parameters.num_workers = 8
+    s.parameters.random_seed = 7
+    return s
+
+
+def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
+          previous: dict[str, int] | None = None,
+          time_limit: float = DEFAULT_TIME_LIMIT) -> SolveResult:
+    """Seat the coming guests. `previous` is the current plan, if any."""
+    start = time.monotonic()
+    guests = [g for g in guests if g.status == "coming"]
+
+    clash = precheck(guests, tables)
+    if clash:
+        return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
+
+    model = _Model(guests, tables, rules, previous)
+    model.m.AddAssumptions(list(model.switch.values()))
+    solver = _new_solver(time_limit)
+    status = solver.Solve(model.m)
+    elapsed = time.monotonic() - start
+
+    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return SolveResult(model.assignment(solver), optimal=status == cp_model.OPTIMAL,
+                           scores=model.score(solver), seconds=elapsed)
+
+    if status == cp_model.INFEASIBLE:
+        clash = explain_clash(guests, tables, rules, model, solver,
+                              max(1.0, time_limit - elapsed))
+    else:
+        clash = Clash("timeout", "No plan was found in time")
+    return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
+
+
+def _feasible(guests, tables, rules, seconds: float) -> bool:
+    model = _Model(guests, tables, rules, None, with_objective=False)
+    for s in model.switch.values():
+        model.m.Add(s == 1)
+    status = _new_solver(seconds).Solve(model.m)
+    return status in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+
+
+def explain_clash(guests, tables, rules, model: _Model, solver: cp_model.CpSolver,
+                  budget: float) -> Clash:
+    """Name one approved rule whose removal makes a plan possible."""
+    by_var = {v.Index(): rid for rid, v in model.switch.items()}
+    core = [by_var[i] for i in solver.SufficientAssumptionsForInfeasibility() if i in by_var]
+    order = {r.id: n for n, r in enumerate(rules)}
+    # Newest rule first: it is most likely the one the planner just added.
+    candidates = sorted(core or list(model.switch), key=lambda rid: -order.get(rid, 0))
+    names = {g.id: g.name for g in guests}
+    deadline = time.monotonic() + budget
+    for rid in candidates:
+        left = deadline - time.monotonic()
+        if left <= 0.2:
+            break
+        rest = [r for r in rules if r.id != rid]
+        if _feasible(guests, tables, rest, min(left, 2.0)):
+            rule = next(r for r in rules if r.id == rid)
+            return Clash("rule", f"No plan fits while this rule is on: {describe(rule, names)}",
+                         rule_id=rid)
+    sentences = [describe(r, names) for r in rules if r.id in core]
+    return Clash("rules", "These rules cannot all hold together: " + "; ".join(sentences),
+                 rule_ids=core)
+
+
+def describe(rule: Rule, guest_names: dict[str, str] | None = None) -> str:
+    """A rule as a plain sentence."""
+    from .rules import plain_sentence
+    return plain_sentence(rule, guest_names or {})

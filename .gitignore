@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# AWS and secrets: never commit keys
+.env
+.env.*
+!.env.example
+.aws/
+cdk.out/
+amplify/#current-cloud-backend/
+amplify/.config/local-*
+aws-exports.js
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
