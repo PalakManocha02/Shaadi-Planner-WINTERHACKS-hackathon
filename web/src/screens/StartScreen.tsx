@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
 import { ApiError, api, type ApiErrorBody } from '../api'
 import { Notice } from '../components/Notice'
+import { Dialog } from '../components/Dialog'
+import { FileUp } from 'lucide-react'
 import type { WeddingView } from '../types'
 
-export function StartScreen({ onOpen }: { onOpen: (w: WeddingView) => void }) {
+export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView) => void; close?: () => void; reason?: string }) {
   const [busy, setBusy] = useState<null | 'sample' | 'upload'>(null)
   const [problem, setProblem] = useState<ApiErrorBody | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -22,28 +24,23 @@ export function StartScreen({ onOpen }: { onOpen: (w: WeddingView) => void }) {
   }
 
   async function loadFile(file: File | undefined) {
-    if (!file) return
+    if (!file || busy) return
     if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv') {
       setProblem({ error: `“${file.name}” isn't a CSV file. Save your guest list as CSV and try again.` })
       return
     }
-    const text = await file.text()
-    run('upload', () => api.upload(text))
+    run('upload', async () => api.upload(await file.text()))
   }
 
   return (
-    <main className="page start">
-      <header className="start-hero">
-        <h1 className="script-hero">Shaadi Planner</h1>
-        <p className="start-tagline">A seat for everyone, even after the last-minute call.</p>
-      </header>
-
+    <Dialog title="Open a wedding" busy={!!busy} onClose={close ?? (() => {})}>
+      {reason && <p className="error" role="alert">{reason}</p>}
       <div className="start-grid">
         <section className="card stack" aria-labelledby="sample-title">
-          <h2 id="sample-title" className="heading-md">Try the sample wedding</h2>
-          <p>140 guests are seated at 15 tables. Search for Nani or choose a table to see who’s there.</p>
+          <h3 id="sample-title">Sample wedding</h3>
+          <p>Explore a fresh copy of the 140-guest wedding.</p>
           <div>
-            <button type="button" className="btn btn-primary" disabled={busy !== null}
+            <button type="button" className="quiet" disabled={busy !== null}
               onClick={() => run('sample', api.openSample)}>
               {busy === 'sample' ? 'Opening the hall…' : 'Open the sample wedding'}
             </button>
@@ -51,21 +48,21 @@ export function StartScreen({ onOpen }: { onOpen: (w: WeddingView) => void }) {
         </section>
 
         <section className="card stack" aria-labelledby="upload-title">
-          <h2 id="upload-title" className="heading-md">Or upload your guest list</h2>
+          <h3 id="upload-title">Import a guest list as a new wedding</h3>
           <div
             className={`dropzone${dragging ? ' is-dragging' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => { e.preventDefault(); setDragging(false); loadFile(e.dataTransfer.files[0]) }}
           >
+            <FileUp />
             <p>Drop a CSV file here, up to 150 guests.</p>
             <p className="muted small">Only name and family are required.</p>
-            <input ref={fileInput} type="file" accept=".csv,text/csv" className="visually-hidden"
+            <input ref={fileInput} disabled={!!busy} type="file" accept=".csv,text/csv" hidden
               id="guest-file" onChange={(e) => { loadFile(e.target.files?.[0]); e.target.value = '' }} />
-            <label htmlFor="guest-file" className="btn btn-secondary"
-              aria-disabled={busy !== null}>
+            <button className="primary" disabled={!!busy} onClick={() => fileInput.current?.click()}>
               {busy === 'upload' ? 'Seating your guests…' : 'Choose a file'}
-            </label>
+            </button>
           </div>
           <a href="/guest_list_template.csv" download="guest_list_template.csv">
             Download the CSV template
@@ -94,6 +91,6 @@ export function StartScreen({ onOpen }: { onOpen: (w: WeddingView) => void }) {
         Anyone with the wedding link can view the guest list. The sample uses invented names.
         Please don't upload a real guest list.
       </p>
-    </main>
+    </Dialog>
   )
 }

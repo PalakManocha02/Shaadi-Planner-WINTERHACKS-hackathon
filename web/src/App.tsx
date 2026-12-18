@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from './api'
-import { Notice } from './components/Notice'
-import { HallScreen } from './screens/HallScreen'
+import { Workspace } from './screens/Workspace'
 import { StartScreen } from './screens/StartScreen'
-import './screens/screens.css'
 import type { WeddingView } from './types'
 
 const HASH = /^#\/w\/([A-Za-z0-9_-]{10,64})$/
@@ -16,6 +14,7 @@ export default function App() {
   const [id, setId] = useState(currentWeddingId)
   const [wedding, setWedding] = useState<WeddingView | null>(null)
   const [lost, setLost] = useState<string | null>(null)
+  const sample = useRef<Promise<WeddingView> | null>(null)
 
   useEffect(() => {
     function syncLink() {
@@ -30,40 +29,33 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!id || wedding) return
+    if (wedding || lost) return
     let active = true
-    api.get(id)
-      .then((w) => { if (active) setWedding(w) })
+    const load = id ? api.get(id) : (sample.current ??= api.openSample())
+    load
+      .then((w) => {
+        if (!active) return
+        if (!id) {
+          window.history.replaceState(null, '', '#/w/' + w.id)
+          setId(w.id)
+        }
+        setWedding(w)
+      })
       .catch((e) => {
         if (!active) return
         setLost(e instanceof ApiError ? e.message : 'Something went wrong. Try again.')
-        window.history.replaceState(null, '', window.location.pathname + window.location.search)
-        setId(null)
       })
     return () => { active = false }
-  }, [id, wedding])
+  }, [id, wedding, lost])
 
   function open(w: WeddingView) {
-    if (currentWeddingId()) return
     setWedding(w)
     setLost(null)
+    setId(w.id)
     window.location.hash = `/w/${w.id}`
   }
 
-  function startOver() {
-    window.location.hash = ''
-  }
-
-  if (wedding) return <HallScreen wedding={wedding} warnings={wedding.warnings ?? []} onStartOver={startOver} />
-  if (id) return <p className="loading" role="status">Opening the hall…</p>
-  return (
-    <>
-      {lost && (
-        <div className="page">
-          <Notice title="That wedding couldn't be opened"><p>{lost}</p></Notice>
-        </div>
-      )}
-      <StartScreen onOpen={open} />
-    </>
-  )
+  if (wedding) return <Workspace key={wedding.id} wedding={wedding} onOpen={open} onUpdate={setWedding} />
+  if (lost) return <StartScreen onOpen={open} reason={lost} />
+  return <p className="loading" role="status">Opening the wedding…</p>
 }
