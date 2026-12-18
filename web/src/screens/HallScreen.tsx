@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { HallMap, seatedAt } from '../components/HallMap'
+import { HallMap } from '../components/HallMap'
 import { Notice } from '../components/Notice'
 import { SeatKey } from '../components/Seat'
 import { TableDetails } from '../components/TableDetails'
+import { seatedAt } from '../seating'
 import type { Guest, WeddingView } from '../types'
 
 function matches(guests: Guest[], query: string): Guest[] {

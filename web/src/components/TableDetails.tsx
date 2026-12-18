@@ -1,5 +1,5 @@
 import type { Guest, Table } from '../types'
-import { SEAT_WORDS } from './Seat'
+import { SEAT_WORDS } from '../seating'
 
 function features(t: Table): string[] {
   const f: string[] = []
