@@ -1,10 +1,7 @@
 /* Shaadi Planner design kit: tokens and components.
    White leads; everything else is a shade of red. Red never means error. */
 
-@import '@fontsource/great-vibes/400.css';
-@import '@fontsource/cormorant-garamond/600.css';
-@import '@fontsource/lora/400.css';
-@import '@fontsource/lora/600.css';
+@import '@fontsource-variable/dm-sans';
 
 :root {
   --white: #ffffff;

@@ -1,0 +1,329 @@
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3, Vector4 } from 'three'
+import type { Network, Point } from './layout'
+
+export interface Display {
+  labels: boolean
+  photos: boolean
+  connections: boolean
+  flat: boolean
+}
+
+type Projected = { x: number; y: number; scale: number; r: number }
+const lens = 1300
+const up = new Vector3(0, 1, 0)
+const right = new Vector3(1, 0, 0)
+const sprites = new Map<string, HTMLCanvasElement>()
+
+// Paint the glass bead and its halo once per group color, at high resolution.
+function bead(color: string) {
+  if (sprites.has(color)) return sprites.get(color)!
+  const image = document.createElement('canvas')
+  image.width = image.height = 144
+  const ctx = image.getContext('2d')!
+  const light = ctx.createRadialGradient(72, 72, 0, 72, 72, 72)
+  for (const [stop, alpha] of [[0, 'cf'], [0.22, '77'], [0.38, '37'], [0.65, '0b'], [1, '00']] as const) {
+    light.addColorStop(stop, color + alpha)
+  }
+  ctx.fillStyle = light
+  ctx.fillRect(0, 0, 144, 144)
+  const surface = ctx.createRadialGradient(68, 66, 1, 72, 72, 17)
+  surface.addColorStop(0, '#ffffff')
+  surface.addColorStop(0.36, color)
+  surface.addColorStop(0.88, color)
+  surface.addColorStop(1, color + 'cc')
+  ctx.fillStyle = surface
+  ctx.beginPath()
+  ctx.arc(72, 72, 16, 0, Math.PI * 2)
+  ctx.fill()
+  sprites.set(color, image)
+  return image
+}
+
+function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, width = 1) {
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, 2 * Math.PI)
+  ctx.stroke()
+}
+
+function line(ctx: CanvasRenderingContext2D, a: Projected, b: Projected, color: string, width: number) {
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.beginPath()
+  ctx.moveTo(a.x, a.y)
+  ctx.lineTo(b.x, b.y)
+  ctx.stroke()
+}
+
+// Three.js handles the 3D camera, rotation and perspective. For 150 guests,
+// a single canvas can composite photos, lines and sharp labels without a GPU
+// context, a full-screen bloom pass or a React render per camera movement.
+export class GuestScene {
+  private canvas: HTMLCanvasElement
+  private ctx: CanvasRenderingContext2D
+  private camera = new PerspectiveCamera(2 * Math.atan(300 / lens) * 180 / Math.PI, 1, 1, 3000)
+  private rotation = new Quaternion()
+  private atlas = new Image()
+  private frame = 0
+  private width = 0
+  private height = 0
+  private projected: Projected[] = []
+  private offset = { x: 0, y: 0 }
+  private hover = -1
+  private current = -1
+  private observer: ResizeObserver
+  zoom = 1
+  network: Network
+  title: string
+  display: Display
+  sample: boolean
+
+  constructor(canvas: HTMLCanvasElement, network: Network, title: string, sample: boolean, display: Display) {
+    this.canvas = canvas
+    this.ctx = canvas.getContext('2d')!
+    this.network = network
+    this.display = display
+    this.title = title
+    this.sample = sample
+    this.camera.position.z = lens
+    this.camera.updateMatrixWorld()
+    this.atlas.onload = this.invalidate
+    if (sample) this.atlas.src = '/people.webp'
+    this.observer = new ResizeObserver(this.resize)
+    this.observer.observe(canvas)
+    document.fonts.addEventListener('loadingdone', this.invalidate)
+    this.resize()
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame)
+    this.atlas.onload = null
+    document.fonts.removeEventListener('loadingdone', this.invalidate)
+    this.observer.disconnect()
+  }
+
+  private resize = () => {
+    this.width = this.canvas.clientWidth
+    this.height = this.canvas.clientHeight
+    const dpr = Math.min(window.devicePixelRatio, 2, Math.sqrt(4600000 / (this.width * this.height)))
+    this.canvas.width = Math.round(this.width * dpr)
+    this.canvas.height = Math.round(this.height * dpr)
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    this.invalidate()
+  }
+
+  invalidate = () => {
+    if (!this.frame) this.frame = requestAnimationFrame(this.paint)
+  }
+
+  reset() {
+    this.offset = { x: 0, y: 0 }
+    this.rotation.identity()
+    this.zoom = 1
+    this.invalidate()
+  }
+
+  move(dx: number, dy: number, pan: boolean) {
+    if (pan || this.display.flat) {
+      this.offset.x += dx
+      this.offset.y += dy
+    } else {
+      this.rotation.premultiply(new Quaternion().setFromAxisAngle(up, dx * 0.005))
+      this.rotation.premultiply(new Quaternion().setFromAxisAngle(right, -dy * 0.005))
+      this.rotation.normalize()
+    }
+    this.invalidate()
+  }
+
+  scale(value: number, x = this.width / 2, y = this.height / 2) {
+    const next = Math.max(0.35, Math.min(value, 4))
+    const factor = next / this.zoom
+    this.offset.x += (x - this.width / 2 - this.offset.x) * (1 - factor)
+    this.offset.y += (y - this.height / 2 - this.offset.y) * (1 - factor)
+    this.zoom = next
+    this.invalidate()
+    return Math.round(next * 100)
+  }
+
+  pick(x: number, y: number, padding = 5) {
+    let hit = -1, nearest = Infinity
+    for (const [i, p] of this.projected.entries()) {
+      const d = Math.hypot(x - p.x, y - p.y)
+      if (d < p.r + padding && d < nearest) {
+        hit = i
+        nearest = d
+      }
+    }
+    return hit
+  }
+
+  focus(index: number) {
+    if (this.hover === index) return
+    this.hover = index
+    this.canvas.style.cursor = index < 0 ? 'grab' : 'pointer'
+    this.invalidate()
+  }
+
+  select(id?: string) {
+    this.current = this.network.points.findIndex(p => p.guest.id === id)
+    this.invalidate()
+  }
+
+  private face(index: number, p: Projected, color: string) {
+    const ctx = this.ctx
+    const { x, y, r } = p
+    const center = index === 0
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(x, y, r + 2, 0, Math.PI * 2)
+    ctx.shadowColor = color + (center ? 'cc' : '90')
+    ctx.shadowBlur = center ? 30 : 13
+    ctx.fillStyle = '#14121c'
+    ctx.fill()
+    ctx.shadowBlur = 0
+    ring(ctx, x, y, r + 2, color, center ? 2.3 : 1.6)
+    if (center) {
+      ring(ctx, x, y, r + 8, '#c2abff8c')
+      ring(ctx, x, y, r + 15, '#b699ff2e')
+    }
+    ctx.beginPath()
+    ctx.arc(x, y, r - 0.6, 0, Math.PI * 2)
+    ctx.clip()
+    const size = this.atlas.naturalWidth / 4
+    if (size) {
+      ctx.drawImage(this.atlas, (index % 4) * size + 2, Math.floor(index / 4) * size + 2,
+        size - 4, size - 4, x - r, y - r, r * 2, r * 2)
+    } else {
+      ctx.fillStyle = '#2c2247'
+      ctx.fillRect(x - r, y - r, r * 2, r * 2)
+      this.caption('♥', x, y + 8, 26, '#c9aeff')
+    }
+    ctx.restore()
+  }
+
+  private caption(text: string, x: number, y: number, size: number, color = '#f8f6ff') {
+    const ctx = this.ctx
+    ctx.font = `${size > 14 ? 650 : 530} ${size}px "DM Sans Variable", sans-serif`
+    ctx.textAlign = 'center'
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = '#0c0c12e0'
+    ctx.lineWidth = 4
+    ctx.strokeText(text, x, y)
+    ctx.fillStyle = color
+    ctx.fillText(text, x, y)
+  }
+
+  private paint = () => {
+    this.frame = 0
+    const { ctx, width, height, network: { points, edges }, display } = this
+    if (!width || !height) return
+    ctx.clearRect(0, 0, width, height)
+    const tall = width / height < 0.92
+    const sx = (width - 34) / (tall ? 600 : 1000)
+    const sy = (height - (tall ? 116 : 98)) / (tall ? 1000 : 600)
+    const fit = Math.max(0.25, Math.min(sx, sy))
+    const base = Math.min(1.32, Math.max(0.64, fit)) * this.zoom ** 0.52
+    const center: Projected = {
+      x: width / 2 + this.offset.x, y: height / 2 + this.offset.y + 7,
+      r: 44 * base, scale: 1,
+    }
+
+    const transform = new Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
+    if (!display.flat) transform.multiply(new Matrix4().makeRotationFromQuaternion(this.rotation))
+    const v = new Vector4()
+    const isFace = (p: Point) => display.photos && p.photo !== undefined && this.atlas.naturalWidth
+    this.projected = points.map(p => {
+      const z = display.flat ? 0 : p.z
+      const spread = 1 - z / lens
+      v.set((tall ? p.y : p.x) * spread, (tall ? -p.x : p.y) * spread, z, 1)
+      v.applyMatrix4(transform)
+      const scale = lens / v.w
+      v.divideScalar(v.w)
+      const radius = p.photo && !isFace(p) ? 9 : p.radius
+      return {
+        x: center.x + v.x * 300 * Math.min(sx, fit * 1.18) * this.zoom,
+        y: center.y + v.y * 300 * Math.min(sy, fit * 1.2) * this.zoom,
+        r: Math.max(2.2, radius * base * scale), scale,
+      }
+    })
+    const coords = this.projected
+    const focused = this.hover >= 0 ? this.hover : this.current
+    const adjacent = new Set<number>([focused])
+    for (const { a, b, kind } of edges) {
+      const active = focused >= 0 && (a === focused || b === focused)
+      if (active) { adjacent.add(a); adjacent.add(b) }
+      if (!display.connections && !active) continue
+      const p = coords[a], q = b < 0 ? center : coords[b]
+      const color = kind === 'link' ? '#fff2d2' : points[a].color
+      const alpha = kind === 'circle' ? '47' : kind === 'tag' ? '2c' :
+        kind === 'link' ? 'ec' : kind === 'couple' ? '61' : '50'
+      line(ctx, p, q, color + (active ? 'ed' : focused >= 0 ? '18' : alpha),
+        active || kind === 'link' ? 1.65 : 0.92)
+    }
+
+    const faces: number[] = []
+    for (const [i, p] of coords.entries()) {
+      const node = points[i]
+      if (isFace(node)) { faces.push(i); continue }
+      ctx.globalAlpha = focused >= 0 && !adjacent.has(i) ? 0.27 : Math.min(1, p.scale)
+      const r = p.r * (i === focused ? 1.45 : 1)
+      ctx.drawImage(bead(node.color), p.x - r * 4.5, p.y - r * 4.5, 9 * r, 9 * r)
+      if (i === focused) ring(ctx, p.x, p.y, r + 4, node.color, 1.5)
+    }
+    const occupied = [[center.x, center.y, center.r + 46, center.r + 34]]
+    for (const i of faces) {
+      const p = coords[i]
+      ctx.globalAlpha = focused >= 0 && !adjacent.has(i) ? 0.42 : 1
+      this.face(points[i].photo!, p, points[i].color)
+      if (i === focused) ring(ctx, p.x, p.y, p.r + 6, '#fff', 1.5)
+      occupied.push([p.x, p.y, p.r + 3, p.r + 3])
+    }
+    ctx.globalAlpha = 1
+    this.face(0, center, '#bb9aff')
+    const label = this.title.length > 26 ? this.title.slice(0, 25) + '…' : this.title
+    this.caption(label, center.x, center.y + center.r + 34, tall ? 14 : 16)
+    const labelSize = tall ? 11 : 12
+    const indices = [...faces, ...coords.map((_, i) => i).filter(i => !faces.includes(i))]
+    for (const i of indices) {
+      if (i === focused || (focused >= 0 && !adjacent.has(i))) continue
+      const p = coords[i]
+      if (!display.labels || (!isFace(points[i]) && this.zoom < 1.45 && points.length > 16)) continue
+      const name = points[i].guest.name
+      const y = p.y + p.r + 18
+      const w = name.length * labelSize * 0.27 + 5
+      if (occupied.some(([cx, cy, rw, rh]) => Math.abs(p.x - cx) < w + rw && Math.abs(y - 4 - cy) < 7 + rh)) continue
+      occupied.push([p.x, y - 4, w, 8])
+      this.caption(name, p.x, y, labelSize, '#e7e4f1')
+    }
+    if (focused >= 0 && coords[focused]) {
+      const p = coords[focused], node = points[focused]
+      const x = Math.max(70, Math.min(width - 70, p.x))
+      this.caption(node.guest.name, x, p.y - p.r - 13, 14, node.color)
+    }
+    if (!display.flat && width > 590 && height > 400) this.axes()
+  }
+
+  private axes() {
+    const ctx = this.ctx
+    const x = this.width - 57, y = this.height - 54
+    const axes = [new Vector3(1, 0, 0), new Vector3(0, -1, 0), new Vector3(0, 0, -1)]
+    axes.forEach((v, i) => {
+      v.applyAxisAngle(up, 0.62).applyAxisAngle(right, 0.43).applyQuaternion(this.rotation)
+      const color = ['#fb89aa', '#70dfbc', '#82a7ff'][i]
+      const tx = x + v.x * 29, ty = y + v.y * 29
+      ctx.strokeStyle = color + '9a'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(tx, ty)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(tx, ty, 3, 0, Math.PI * 2)
+      ctx.fillStyle = color
+      ctx.fill()
+      this.caption('XYZ'[i], tx + v.x * 12, ty + v.y * 12 + 3, 10, color)
+    })
+    ring(ctx, x, y, 3, '#edeafa', 2)
+  }
+}
