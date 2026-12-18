@@ -5,6 +5,25 @@ import { GuestScene, type Display } from './scene'
 
 type Location = { x: number; y: number }
 
+// One tiny, static texture. The background doesn't participate in redraws.
+function sky() {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 768
+  const c = tile.getContext('2d')!
+  let seed = 13
+  const rand = () => ((seed = seed * 16807 % 2147483647) / 2147483647)
+  for (let i = 0; i < 860; i++) {
+    const x = rand() * tile.width, y = rand() * tile.height
+    c.globalAlpha = 0.08 + rand() ** 3 * 0.52
+    c.fillStyle = ['#e2e2ff', '#b7b9fd', '#cea9ff'][i % 3]
+    c.beginPath()
+    c.arc(x, y, 0.38 + rand() ** 4 * 0.85, 0, 2 * Math.PI)
+    c.fill()
+  }
+  return 'url(' + tile.toDataURL() + ')'
+}
+const skyTexture = sky()
+
 function span(pointers: Map<number, Location>) {
   const [p, q] = [...pointers.values()]
   return Math.hypot(p.x - q.x, p.y - q.y)
@@ -127,6 +146,7 @@ export function Graph({ network, sample, title, selected, onOpen, expanded, onEx
 
   return (
     <section className="graph" aria-label="Interactive guest network">
+      <div className="sky" style={{ backgroundImage: skyTexture }} />
       <canvas ref={canvas} className={dragging ? 'dragging' : ''} tabIndex={0}
         aria-label="Guest graph. Use arrow keys to rotate, plus and minus to zoom, Home to reset. Open the guest list to browse all profiles."
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}

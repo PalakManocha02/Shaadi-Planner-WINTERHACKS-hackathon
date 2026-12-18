@@ -80,18 +80,17 @@ kbd {
 .graph {
   isolation: isolate;
   background:
-    radial-gradient(ellipse 45% 58% at 50% 49%, #35255324, transparent 90%),
-    radial-gradient(ellipse 31% 44% at 22% 40%, #812c6414, transparent),
-    radial-gradient(ellipse 34% 43% at 79% 40%, #203d7b21, transparent),
-    radial-gradient(ellipse 28% 28% at 65% 71%, #13675a11, transparent),
-    #0b0b11;
+    radial-gradient(ellipse 28% 38% at 48% 28%, #6243b01c, transparent),
+    radial-gradient(ellipse 40% 55% at 50% 50%, #4d3c8021, transparent 90%),
+    radial-gradient(ellipse 24% 32% at 22% 42%, #94306c1f, transparent),
+    radial-gradient(ellipse 28% 40% at 79% 40%, #25549b23, transparent),
+    radial-gradient(ellipse 25% 27% at 68% 73%, #18837516, transparent),
+    radial-gradient(ellipse 22% 28% at 30% 72%, #c46f3010, transparent),
+    #090a10;
 }
-.graph:before {
-  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
-  background-image: radial-gradient(#aba6e845 0.6px, transparent 1px), radial-gradient(#d6bafe3d 0.6px, transparent 1px),
-    radial-gradient(#f9e6ff22 0.8px, transparent 1px), radial-gradient(#93beff22 0.65px, transparent 1px);
-  background-position: 0 0, 17px 42px, 24px 7px, 5px 11px;
-  background-size: 91px 83px, 127px 131px, 103px 113px, 47px 59px;
+.sky {
+  position: absolute; inset: 0; pointer-events: none; z-index: -1; background-size: 560px;
+  mask-image: radial-gradient(ellipse, black 45%, #0003 95%);
 }
 .graph canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab }
 .graph canvas.dragging { cursor: grabbing !important }

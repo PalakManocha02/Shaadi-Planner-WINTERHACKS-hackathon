@@ -1,4 +1,5 @@
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3, Vector4 } from 'three'
+import { initials } from '../people'
 import type { Network, Point } from './layout'
 
 export interface Display {
@@ -170,7 +171,7 @@ export class GuestScene {
     this.invalidate()
   }
 
-  private face(index: number, p: Projected, color: string) {
+  private face(index: number | undefined, p: Projected, color: string, name = '') {
     const ctx = this.ctx
     const { x, y, r } = p
     const center = index === 0
@@ -191,13 +192,14 @@ export class GuestScene {
     ctx.arc(x, y, r - 0.6, 0, Math.PI * 2)
     ctx.clip()
     const size = this.atlas.naturalWidth / 4
-    if (size) {
+    if (index !== undefined && size && this.display.photos) {
       ctx.drawImage(this.atlas, (index % 4) * size + 2, Math.floor(index / 4) * size + 2,
         size - 4, size - 4, x - r, y - r, r * 2, r * 2)
     } else {
-      ctx.fillStyle = '#2c2247'
+      ctx.fillStyle = center ? '#2c2247' : color + '34'
       ctx.fillRect(x - r, y - r, r * 2, r * 2)
-      this.caption('♥', x, y + 8, 26, '#c9aeff')
+      const font = center ? r * 0.8 : r * 0.7
+      this.caption(center ? '♥' : initials(name), x, y + font * 0.31, font, color)
     }
     ctx.restore()
   }
@@ -221,18 +223,18 @@ export class GuestScene {
     ctx.clearRect(0, 0, width, height)
     const tall = width / height < 0.92
     const sx = (width - 34) / (tall ? 600 : 1000)
-    const sy = (height - (tall ? 116 : 98)) / (tall ? 1000 : 600)
+    const sy = Math.max(0.2, (height - (tall ? 155 : 98)) / (tall ? 1000 : 600))
     const fit = Math.max(0.25, Math.min(sx, sy))
     const base = Math.min(1.32, Math.max(0.64, fit)) * this.zoom ** 0.52
     const center: Projected = {
-      x: width / 2 + this.offset.x, y: height / 2 + this.offset.y + 7,
+      x: width / 2 + this.offset.x, y: height / 2 + this.offset.y + (tall ? -5 : 7),
       r: 44 * base, scale: 1,
     }
 
     const transform = new Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
     if (!display.flat) transform.multiply(new Matrix4().makeRotationFromQuaternion(this.rotation))
     const v = new Vector4()
-    const isFace = (p: Point) => display.photos && p.photo !== undefined && this.atlas.naturalWidth
+    const isFace = (p: Point) => display.photos && (p.monogram || (p.photo !== undefined && this.atlas.naturalWidth))
     this.projected = points.map(p => {
       const z = display.flat ? 0 : p.z
       const spread = 1 - z / lens
@@ -240,7 +242,7 @@ export class GuestScene {
       v.applyMatrix4(transform)
       const scale = lens / v.w
       v.divideScalar(v.w)
-      const radius = p.photo && !isFace(p) ? 9 : p.radius
+      const radius = (p.photo || p.monogram) && !isFace(p) ? 9 : p.radius
       return {
         x: center.x + v.x * 300 * Math.min(sx, fit * 1.18) * this.zoom,
         y: center.y + v.y * 300 * Math.min(sy, fit * 1.2) * this.zoom,
@@ -275,12 +277,25 @@ export class GuestScene {
     for (const i of faces) {
       const p = coords[i]
       ctx.globalAlpha = focused >= 0 && !adjacent.has(i) ? 0.42 : 1
-      this.face(points[i].photo!, p, points[i].color)
+      this.face(points[i].photo, p, points[i].color, points[i].guest.name)
       if (i === focused) ring(ctx, p.x, p.y, p.r + 6, '#fff', 1.5)
       occupied.push([p.x, p.y, p.r + 3, p.r + 3])
     }
     ctx.globalAlpha = 1
     this.face(0, center, '#bb9aff')
+    if (this.sample && display.photos) {
+      const y = center.y + center.r + 1
+      const r = Math.max(8, Math.min(12, base * 10.5))
+      ctx.fillStyle = '#be9cff'
+      ctx.beginPath()
+      ctx.arc(center.x, y, r, 0, Math.PI * 2)
+      ctx.fill()
+      ring(ctx, center.x, y, r, '#1c152c', 1.6)
+      ctx.fillStyle = '#261443'
+      ctx.font = `${r * 1.23}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.fillText('♥', center.x, y + r * 0.42)
+    }
     const label = this.title.length > 26 ? this.title.slice(0, 25) + '…' : this.title
     this.caption(label, center.x, center.y + center.r + 34, tall ? 14 : 16)
     const labelSize = tall ? 11 : 12
@@ -288,10 +303,12 @@ export class GuestScene {
     for (const i of indices) {
       if (i === focused || (focused >= 0 && !adjacent.has(i))) continue
       const p = coords[i]
-      if (!display.labels || (!isFace(points[i]) && this.zoom < 1.45 && points.length > 16)) continue
+      if (!display.labels || (!isFace(points[i]) && this.zoom < 1.45 && points.length > 16 && display.photos)) continue
       const name = points[i].guest.name
       const y = p.y + p.r + 18
       const w = name.length * labelSize * 0.27 + 5
+      if (y > height - 5 || y < 12 || p.x - w < 0 || p.x + w > width) continue
+      if (y > height - 76 && Math.abs(p.x - width / 2) < 98 + w) continue
       if (occupied.some(([cx, cy, rw, rh]) => Math.abs(p.x - cx) < w + rw && Math.abs(y - 4 - cy) < 7 + rh)) continue
       occupied.push([p.x, y - 4, w, 8])
       this.caption(name, p.x, y, labelSize, '#e7e4f1')

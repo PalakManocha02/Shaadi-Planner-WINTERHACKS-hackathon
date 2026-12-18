@@ -8,6 +8,7 @@ export interface Point {
   z: number
   radius: number
   photo?: number
+  monogram: boolean
   color: string
 }
 
@@ -48,7 +49,7 @@ function position(guests: Guest[], sample: boolean) {
   const featured = new Map<string, number>()
   for (const group of groups) {
     const members = guests.filter(g => groupOf(g) === group)
-    const photos = members.filter(g => portrait(g, sample) !== undefined)
+    const photos = sample ? members.filter(g => portrait(g, sample) !== undefined) : members
     photos.slice(0, members.length > 30 ? 3 : 2).forEach((g, i) => featured.set(g.id, i))
   }
 
@@ -61,8 +62,9 @@ function position(guests: Guest[], sample: boolean) {
     const [cx, cy, rx, ry] = zoneFor(zone, groups.length)
     const slot = featured.get(guest.id)
     const photo = slot === undefined ? undefined : portrait(guest, sample)
-    const radius = photo ? (slot === 0 ? 23 : 18) : 3.1 + Math.pow(random(), 2.1) * 5.6
-    const point: Point = { guest, color: colorOf(group), radius, photo,
+    const monogram = !sample && (slot !== undefined || guests.length <= 12)
+    const radius = photo || monogram ? (slot === 0 ? 23 : 18) : 3.1 + Math.pow(random(), 2.1) * 5.6
+    const point: Point = { guest, color: colorOf(group), radius, photo, monogram,
       x: 0, y: 0, z: (random() - 0.5) * (photo ? 115 : 320) }
     let best = -Infinity
     for (let i = 0; i < 44; i++) {
@@ -71,7 +73,7 @@ function position(guests: Guest[], sample: boolean) {
       let x = cx + Math.cos(angle) * rx * r
       let y = cy + Math.sin(angle) * ry * r
       if (groups.length === 1 || guests.length <= 8 || groups.length > 10) {
-        const a = (points.length + 0.15) * Math.PI * 2 / guests.length
+        const a = guests.length <= 8 ? (points.length + 0.15) * Math.PI * 2 / guests.length : angle
         const scale = guests.length <= 8 ? 0.63 : 0.4 + random() * 0.65
         x = Math.cos(a) * 392 * scale
         y = Math.sin(a) * 235 * scale
@@ -79,8 +81,8 @@ function position(guests: Guest[], sample: boolean) {
       let score = Math.hypot(x, y) - 98 - radius
       for (const other of points) {
         const d = Math.hypot(x - other.x, y - other.y)
-        score = Math.min(score, d - other.radius - radius - (other.photo ? 18 : 0))
-        if (other.photo && Math.abs(other.y + other.radius + 16 - y) < 15 &&
+        score = Math.min(score, d - other.radius - radius - (other.photo || other.monogram ? 18 : 0))
+        if ((other.photo || other.monogram) && Math.abs(other.y + other.radius + 16 - y) < 15 &&
             Math.abs(other.x - x) < 54) score -= 70
       }
       score = Math.min(score, photo ? 88 : 25) - random() * 9
@@ -115,8 +117,8 @@ export function buildNetwork(guests: Guest[], sample: boolean): Network {
   // popular tags would produce thousands of lines if drawn as complete graphs.
   const ordered = points.map((p, i) => ({ p, i }))
   for (const [i, p] of points.entries()) {
-    const nearest = ordered.filter(n => n.i !== i)
-      .sort((a, b) => distance(a.p, p) - distance(b.p, p))
+    const nearest = ordered.filter(n => n.i !== i).map(n => ({ ...n, d: distance(n.p, p) }))
+      .sort((a, b) => a.d - b.d)
     const related = nearest.filter(n => n.p.guest.family.toLowerCase() === p.guest.family.toLowerCase())
     for (const n of related.slice(0, 2)) connect(i, n.i, 'family')
     const tagged = nearest.find(n => n.p.guest.tags.some(t => p.guest.tags.includes(t)) &&
