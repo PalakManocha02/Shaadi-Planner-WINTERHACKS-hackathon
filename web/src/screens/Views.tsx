@@ -31,7 +31,7 @@ export function GuestList({ wedding, visible, open }: Props) {
           ))}<th>Tags</th><th /></tr></thead>
           <tbody>{rows.map(g => (
             <tr key={g.id} onClick={() => open(g.id)}>
-              <td><button className="person" onClick={() => open(g.id)}><Avatar guest={g} sample={wedding.sample} />
+              <td><button className="person"><Avatar guest={g} sample={wedding.sample} />
                 <span>{g.name}{g.known_as && <small>{g.known_as}</small>}</span></button></td>
               <td><i className="dot" style={{ background: colorOf(groupOf(g)) }} />{groupOf(g)}</td>
               <td>{g.family}</td><td>{SEAT_WORDS[g.age_group]}</td><td>{wedding.plan.assignment[g.id]}</td>

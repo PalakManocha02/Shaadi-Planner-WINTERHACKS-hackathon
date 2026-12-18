@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 export function Dialog({ title, children, onClose, busy = false, side = false }: {
-  title: string; children: ReactNode; onClose: () => void; busy?: boolean; side?: boolean
+  title: string; children: ReactNode; onClose?: () => void; busy?: boolean; side?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -12,12 +12,12 @@ export function Dialog({ title, children, onClose, busy = false, side = false }:
   }, [])
   return (
     <dialog ref={ref} className={side ? 'drawer' : ''} aria-label={title}
-      onCancel={e => { e.preventDefault(); if (!busy) onClose() }}
-      onClick={e => { if (!busy && e.target === e.currentTarget) onClose() }}>
+      onCancel={e => { e.preventDefault(); if (!busy) onClose?.() }}
+      onClick={e => { if (!busy && e.target === e.currentTarget) onClose?.() }}>
       <div className="dialog-body">
         <div className="dialog-heading">
           <h2>{title}</h2>
-          <button type="button" className="icon" aria-label="Close" disabled={busy} onClick={onClose}><X /></button>
+          {onClose && <button type="button" className="icon" aria-label="Close" disabled={busy} onClick={onClose}><X /></button>}
         </div>
         {children}
       </div>

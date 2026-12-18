@@ -33,7 +33,7 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
   }
 
   return (
-    <Dialog title="Open a wedding" busy={!!busy} onClose={close ?? (() => {})}>
+    <Dialog title="Open a wedding" busy={!!busy} onClose={close}>
       {reason && <p className="error" role="alert">{reason}</p>}
       <div className="start-grid">
         <section className="card stack" aria-labelledby="sample-title">
@@ -88,7 +88,7 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
       </div>
 
       <p className="privacy muted small">
-        Anyone with the wedding link can view the guest list. The sample uses invented names.
+        Anyone with the wedding link can view and edit the guest list. The sample uses invented names.
         Please don't upload a real guest list.
       </p>
     </Dialog>

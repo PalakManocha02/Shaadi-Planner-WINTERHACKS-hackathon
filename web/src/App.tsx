@@ -36,6 +36,7 @@ export default function App() {
       .then((w) => {
         if (!active) return
         if (!id) {
+          sample.current = null
           window.history.replaceState(null, '', '#/w/' + w.id)
           setId(w.id)
         }
@@ -55,7 +56,12 @@ export default function App() {
     window.location.hash = `/w/${w.id}`
   }
 
-  if (wedding) return <Workspace key={wedding.id} wedding={wedding} onOpen={open} onUpdate={setWedding} />
+  function update(next: WeddingView) {
+    // A seating change may finish after the planner navigates to another wedding.
+    if (currentWeddingId() === next.id) setWedding(next)
+  }
+
+  if (wedding) return <Workspace key={wedding.id} wedding={wedding} onOpen={open} onUpdate={update} />
   if (lost) return <StartScreen onOpen={open} reason={lost} />
   return <p className="loading" role="status">Opening the wedding…</p>
 }

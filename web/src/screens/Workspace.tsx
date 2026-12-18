@@ -45,7 +45,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const search = useRef<HTMLInputElement>(null)
   const guests = useMemo(() => wedding.guests.filter(g => g.status === 'coming'), [wedding])
   const groups = [...new Set(guests.map(groupOf))].sort((a, b) => circles.indexOf(a) - circles.indexOf(b))
-  const tags = [...new Set(guests.flatMap(g => g.tags))].sort((a, b) => a === 'vip' ? -1 : b === 'vip' ? 1 : a.localeCompare(b))
+  const tags = [...new Set(guests.flatMap(g => g.tags))].sort((a, b) =>
+    Number(b === 'vip') - Number(a === 'vip') || a.localeCompare(b))
   const visible = useMemo(() => guests.filter(g => (!group || groupOf(g) === group) && (!tag || g.tags.includes(tag))), [guests, group, tag])
   const network = useMemo(() => buildNetwork(visible, wedding.sample), [visible, wedding.sample])
   const guest = guests.find(g => g.id === selected)
@@ -147,7 +148,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           <input ref={search} type="search" onFocus={() => setSearching(true)}
             placeholder="Search guests..." aria-label="Search guests" value={query} autoComplete="off"
             onChange={e => setQuery(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && results.length) open(results[0].id) }}/>
+            onKeyDown={e => { if (e.key === 'Enter' && query.trim() && results.length) open(results[0].id) }}/>
           {!query && <kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>}
           {searching && query.trim() && <div className="popover results">
             {results.map(g => (
