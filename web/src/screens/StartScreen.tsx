@@ -41,7 +41,7 @@ export function StartScreen({ onOpen }: { onOpen: (w: WeddingView) => void }) {
       <div className="start-grid">
         <section className="card stack" aria-labelledby="sample-title">
           <h2 id="sample-title" className="heading-md">Try the sample wedding</h2>
-          <p>140 guests are already seated at 15 tables. Paste a family message and see who moves.</p>
+          <p>140 guests are seated at 15 tables. Search for Nani or choose a table to see who’s there.</p>
           <div>
             <button type="button" className="btn btn-primary" disabled={busy !== null}
               onClick={() => run('sample', api.openSample)}>
@@ -91,8 +91,8 @@ export function StartScreen({ onOpen }: { onOpen: (w: WeddingView) => void }) {
       </div>
 
       <p className="privacy muted small">
-        This is a public demo with no login. Every guest in the sample is invented.
-        Please don't upload a real guest list. Weddings are deleted after 7 days.
+        Anyone with the wedding link can view the guest list. The sample uses invented names.
+        Please don't upload a real guest list.
       </p>
     </main>
   )

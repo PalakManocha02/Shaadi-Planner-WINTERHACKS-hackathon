@@ -8,40 +8,54 @@ import type { WeddingView } from './types'
 
 const HASH = /^#\/w\/([A-Za-z0-9_-]{10,64})$/
 
+function currentWeddingId() {
+  return window.location.hash.match(HASH)?.[1] ?? null
+}
+
 export default function App() {
+  const [id, setId] = useState(currentWeddingId)
   const [wedding, setWedding] = useState<WeddingView | null>(null)
-  const [warnings, setWarnings] = useState<string[]>([])
-  const [loading, setLoading] = useState(() => HASH.test(window.location.hash))
   const [lost, setLost] = useState<string | null>(null)
 
-  // A wedding's link is its only key (there is no login).
   useEffect(() => {
-    const m = window.location.hash.match(HASH)
-    if (!m) return
-    api.get(m[1])
-      .then(setWedding)
-      .catch((e) => {
-        setLost(e instanceof ApiError ? e.message : 'Something went wrong. Try again.')
-        window.location.hash = ''
-      })
-      .finally(() => setLoading(false))
+    function syncLink() {
+      const next = currentWeddingId()
+      setId(next)
+      // Keep the creation response (including CSV warnings) when opening a new hall.
+      setWedding((w) => w?.id === next ? w : null)
+      setLost(null)
+    }
+    window.addEventListener('hashchange', syncLink)
+    return () => window.removeEventListener('hashchange', syncLink)
   }, [])
 
+  useEffect(() => {
+    if (!id || wedding) return
+    let active = true
+    api.get(id)
+      .then((w) => { if (active) setWedding(w) })
+      .catch((e) => {
+        if (!active) return
+        setLost(e instanceof ApiError ? e.message : 'Something went wrong. Try again.')
+        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+        setId(null)
+      })
+    return () => { active = false }
+  }, [id, wedding])
+
   function open(w: WeddingView) {
+    if (currentWeddingId()) return
     setWedding(w)
-    setWarnings(w.warnings ?? [])
     setLost(null)
     window.location.hash = `/w/${w.id}`
   }
 
   function startOver() {
-    setWedding(null)
-    setWarnings([])
     window.location.hash = ''
   }
 
-  if (loading) return <p className="loading" role="status">Opening the hall…</p>
-  if (wedding) return <HallScreen wedding={wedding} warnings={warnings} onStartOver={startOver} />
+  if (wedding) return <HallScreen wedding={wedding} warnings={wedding.warnings ?? []} onStartOver={startOver} />
+  if (id) return <p className="loading" role="status">Opening the hall…</p>
   return (
     <>
       {lost && (

@@ -184,7 +184,7 @@ def handle(method: str, path: str, body: dict | None, store: Store,
         return create_wedding(body, store) if method == "POST" else _err(405, "Method not allowed.")
     w = store.get(wid)
     if w is None:
-        return _err(404, "This wedding wasn't found. Weddings are deleted after 7 days.")
+        return _err(404, "This wedding wasn't found. Check the link or open a new wedding.")
     if sub is None and method == "GET":
         return 200, public_view(w)
     if sub == "messages" and method == "POST":
