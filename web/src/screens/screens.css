@@ -151,6 +151,17 @@ tbody tr:hover { background: #17171f }
 .hall-map { width: 100%; max-height: calc(100dvh - 290px) }
 .hall-table { cursor: pointer }
 .hall-table:hover circle { stroke: #d1bdff }
+.model .hall-map {
+  touch-action: none; cursor: grab; height: max(210px, 100dvh - 318px); user-select: none;
+  position: relative; overflow: hidden;
+}
+.model canvas { width: 100%; height: 100%; display: block }
+.model .hall-table { position: absolute; left: 0; top: 0; height: 138px; width: 138px; border-radius: 50% }
+.model .hall-table:hover { background: #c6aeff0d; box-shadow: inset 0 0 0 2px #ceaaff70 }
+.model .hall-map:active { cursor: grabbing }
+.orbit-hint { display: flex; gap: 20px; align-items: center; justify-content: center; margin-top: 10px; font-size: 12px; color: var(--muted) }
+.orbit-hint button { color: var(--violet) }
+.orbit-hint svg { width: 14px }
 .hall-zone-label, .hall-table-number { font-size: 18px; fill: #eee8fe; font-weight: 600 }
 .hall-table-number { font-size: 26px }
 .seat-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 18px 0 }

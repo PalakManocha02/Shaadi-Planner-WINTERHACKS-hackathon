@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, Box, ChevronRight, Layers2 } from 'lucide-react'
+import { Hall3D } from '../components/Hall3D'
 import { Avatar } from '../components/Avatar'
 import { HallMap } from '../components/HallMap'
 import { SeatKey } from '../components/Seat'
@@ -48,6 +49,8 @@ export function Seating({ wedding, visible, open, tableId, selectTable }: Props 
   tableId: number | null; selectTable: (id: number | null) => void
 }) {
   const { plan, tables, guests } = wedding
+  const [spatial, setSpatial] = useState(() => window.innerWidth >= 900)
+  const MapView = spatial ? Hall3D : HallMap
   const table = tables.find(t => t.id === tableId)
   const count = Object.keys(plan.assignment).length
   const seats = tables.reduce((sum, t) => sum + t.capacity, 0)
@@ -60,10 +63,14 @@ export function Seating({ wedding, visible, open, tableId, selectTable }: Props 
           {!plan.optimal && <p>{plan.label}</p>}
           {!!highlighted.length && <p>Tables for the {highlighted.length} matching guests are highlighted.</p>}
         </div>
+        <div className="segment">
+          <button aria-pressed={spatial} onClick={() => setSpatial(true)}><Box />3D</button>
+          <button aria-pressed={!spatial} onClick={() => setSpatial(false)}><Layers2 />2D</button>
+        </div>
       </div>
       <div className="hall-grid">
         <div className="hall-main">
-          <HallMap tables={tables} guests={guests} assignment={plan.assignment} selected={tableId}
+          <MapView tables={tables} guests={guests} assignment={plan.assignment} selected={tableId}
             highlighted={new Set(highlighted.map(g => plan.assignment[g.id]))}
             onSelect={id => selectTable(id === tableId ? null : id)}/>
           <SeatKey />
