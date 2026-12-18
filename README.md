@@ -47,7 +47,10 @@ backend/shaadi/        solver and rules core (no AWS dependency)
   solver.py            F2 / F6 / F8 CP-SAT model and clash explanation
   rules.py             rules as plain sentences; cancel and add
   wedding.py           plan versions, moves and reasons
-backend/tests/         solver and CSV tests from the PRD
+  api.py               the four API calls, framework-free (local server and Lambda)
+backend/server.py      local dev server
+backend/tests/         solver, CSV and API tests from the PRD
+web/                   React app: Start and Hall screens, hall map (design kit tokens)
 data/                  sample wedding and CSV template
 scripts/               freeze_sample_plan.py
 ```
@@ -55,15 +58,20 @@ scripts/               freeze_sample_plan.py
 ## Run locally
 
 ```bash
+# API (Python 3.12+)
 uv venv .venv && uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
-cd backend && ../.venv/bin/python -m pytest
+cd backend && ../.venv/bin/python -m pytest     # tests
+../.venv/bin/python server.py                    # API on http://localhost:8000
+
+# Web app (Node 20+), in another terminal
+cd web && npm install && npm run dev             # http://localhost:5173
 ```
 
 ## Progress
 
 - [x] F1 Guest list upload
 - [x] F2 First seating plan
-- [ ] F3 Visual hall map
+- [x] F3 Visual hall map
 - [ ] F4 Message to rules (Bedrock agent)
 - [ ] F5 Rule approval
 - [x] F6 Re-seating with fewest moves (solver)
