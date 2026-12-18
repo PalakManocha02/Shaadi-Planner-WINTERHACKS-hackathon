@@ -65,6 +65,7 @@ class Wedding:
     tables: list[Table]
     rules: list[Rule] = field(default_factory=list)
     plans: list[Plan] = field(default_factory=list)
+    sample: bool = False
 
     @classmethod
     def create(cls, guests: list[Guest], time_limit: float = DEFAULT_TIME_LIMIT) -> "Wedding":
@@ -80,9 +81,10 @@ class Wedding:
     def create_sample(cls) -> "Wedding":
         """The sample wedding, with its frozen first plan (same hall on every visit)."""
         from .guests_csv import parse_guest_csv
-        from .sample import sample_csv, sample_plan
+        from .sample import sample_csv, sample_plan, sample_profiles
         guests = parse_guest_csv(sample_csv()).guests
-        w = cls(new_wedding_id(), guests, preset_hall())
+        sample_profiles(guests)
+        w = cls(new_wedding_id(), guests, preset_hall(), sample=True)
         assignment = sample_plan()
         assert set(assignment) == {g.id for g in guests}, "sample plan is out of date"
         w.plans.append(Plan(1, assignment))
@@ -97,6 +99,40 @@ class Wedding:
 
     def coming(self) -> list[Guest]:
         return [g for g in self.guests if g.status == "coming"]
+
+    def save_guest(self, guest: Guest, base_version: int) -> None:
+        """Replace one profile and its undirected links as a single version."""
+        if base_version != self.plan.version:
+            raise StalePlan()
+        previous = next((g for g in self.guests if g.id == guest.id), None)
+        guests = [guest if g.id == guest.id else g for g in self.guests]
+        added = []
+        if not previous:
+            guests.append(guest)
+            added.append(guest.id)
+
+        # Editing only links or display fields cannot change the seating.
+        if previous and all(getattr(previous, key) == getattr(guest, key)
+                            for key in ("age_group", "mobility_need", "family", "tags")):
+            plan = Plan(base_version + 1, self.plan.assignment, optimal=self.plan.optimal,
+                        scores=self.plan.scores)
+        else:
+            before = self.plan.assignment
+            result = solve(guests, self.tables, self.rules, before)
+            if result.assignment is None:
+                raise NoPlan(result.clash)
+            plan = Plan(base_version + 1, result.assignment,
+                        moves=self._moves(guests, before, result.assignment, [], added),
+                        added=added, optimal=result.optimal, scores=result.scores,
+                        seconds=result.seconds)
+
+        for other in guests:
+            if other.id in guest.links and guest.id not in other.links:
+                other.links.append(guest.id)
+            elif other.id not in guest.links and guest.id in other.links:
+                other.links.remove(guest.id)
+        self.guests = guests
+        self.plans.append(plan)
 
     def reseat(self, new_rules: list[Rule], base_version: int,
                time_limit: float = DEFAULT_TIME_LIMIT) -> Plan:

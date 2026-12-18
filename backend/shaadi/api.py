@@ -1,4 +1,4 @@
-"""The four API calls, independent of any web framework.
+"""API calls, independent of any web framework.
 
 `handle(method, path, body, store)` returns (status, json-able dict). The local
 dev server and the Lambda handler both call it, so they behave the same.
@@ -7,15 +7,17 @@ dev server and the Lambda handler both call it, so they behave the same.
     GET  /weddings/{id}             guests, tables, rules and current plan
     POST /weddings/{id}/messages    message text -> draft rules (changes nothing)
     POST /weddings/{id}/plans       approved rules + base version -> new plan or clash
+    POST /weddings/{id}/guests      create or edit a guest, links and seating
 """
 from __future__ import annotations
 
 import re
 from dataclasses import asdict
+from threading import Lock
 from typing import Any, Callable, Protocol
 
 from .guests_csv import parse_guest_csv
-from .models import Guest, Rule, Table
+from .models import AGE_GROUPS, Guest, Rule, Table
 from .wedding import Move, NoPlan, Plan, StalePlan, Wedding
 
 RULE_TYPES = {"cancel", "add", "apart", "together", "near"}
@@ -30,13 +32,19 @@ class Store(Protocol):
 class MemoryStore:
     def __init__(self):
         self._w: dict[str, dict] = {}
+        self._lock = Lock()
 
     def get(self, wedding_id: str) -> Wedding | None:
         d = self._w.get(wedding_id)
         return wedding_from_dict(d) if d else None
 
     def put(self, wedding: Wedding) -> None:
-        self._w[wedding.id] = wedding_to_dict(wedding)
+        data = wedding_to_dict(wedding)
+        with self._lock:
+            current = self._w.get(wedding.id)
+            if current and current["plans"][-1]["version"] >= wedding.plan.version:
+                raise StalePlan()
+            self._w[wedding.id] = data
 
 
 # ---- (de)serialisation -------------------------------------------------------
@@ -50,6 +58,7 @@ def plan_to_dict(p: Plan) -> dict:
 def wedding_to_dict(w: Wedding) -> dict:
     return {
         "id": w.id,
+        "sample": w.sample,
         "guests": [g.to_dict() for g in w.guests],
         "tables": [t.to_dict() for t in w.tables],
         "rules": [r.to_dict() for r in w.rules],
@@ -66,7 +75,8 @@ def wedding_from_dict(d: dict) -> Wedding:
         plans.append(Plan(**p))
     return Wedding(
         id=d["id"],
-        guests=[Guest(**g) for g in d["guests"]],
+        sample=d.get("sample", False),
+        guests=[Guest(**{**g, "links": list(g.get("links", []))}) for g in d["guests"]],
         tables=[Table(**t) for t in d["tables"]],
         rules=[Rule(**r) for r in d["rules"]],
         plans=plans,
@@ -77,6 +87,7 @@ def public_view(w: Wedding) -> dict:
     """What the browser needs: the current plan only, not the whole history."""
     return {
         "id": w.id,
+        "sample": w.sample,
         "guests": [g.to_dict() for g in w.guests],
         "tables": [t.to_dict() for t in w.tables],
         "rules": [r.to_dict() for r in w.rules],
@@ -148,29 +159,67 @@ def _rule_from_client(d: Any, n: int) -> Rule:
                 source=str(d.get("source", ""))[:300], status="approved")
 
 
-def make_plan(w: Wedding, body: dict, store: Store) -> tuple[int, dict]:
+def _profile(w: Wedding, data: Any) -> Guest:
+    if not isinstance(data, dict):
+        raise ValueError("Enter a guest profile.")
+    active = {g.id for g in w.coming()}
+    gid = data.get("id")
+    if gid is None:
+        gid = f"g{len(w.guests) + 1}"
+    elif not isinstance(gid, str) or gid not in active:
+        raise ValueError("That guest is no longer on the list.")
+
+    def text(key: str, default: str = "") -> str:
+        value = data.get(key, default)
+        if not isinstance(value, str):
+            raise ValueError(f"Check the {key} field.")
+        return value.strip()
+
+    def strings(key: str) -> list[str]:
+        values = data.get(key, [])
+        if not isinstance(values, list) or not all(isinstance(x, str) for x in values):
+            raise ValueError(f"Check the {key} field.")
+        return list(dict.fromkeys(values))
+
+    links = strings("links")
+    if not set(links) <= active - {gid}:
+        raise ValueError("Choose other guests from this wedding to link.")
+    if not text("name") or not text("family"):
+        raise ValueError("Enter a name and a family.")
+    age, mobility = text("age_group", "adult"), data.get("mobility_need", False)
+    if age not in AGE_GROUPS or not isinstance(mobility, bool):
+        raise ValueError("Check the age group and access needs.")
+    tags = list(dict.fromkeys(t.strip().lower() for t in strings("tags") if t.strip()))
+    return Guest(id=gid, name=text("name"), family=text("family"), side=text("side"),
+                 known_as=text("known_as"), age_group=age, mobility_need=mobility,
+                 tags=tags, links=links, group=text("group"), notes=text("notes"))
+
+
+def make_plan(w: Wedding, body: dict, store: Store, *, profile: bool = False) -> tuple[int, dict]:
     base = body.get("base_version")
     if not isinstance(base, int):
         return _err(400, "base_version is required.")
-    raw = body.get("rules")
-    if not isinstance(raw, list) or not raw:
-        return _err(400, "Approve at least one rule first.")
     try:
-        rules = [_rule_from_client(r, len(w.rules) + i + 1) for i, r in enumerate(raw)]
+        if profile:
+            w.save_guest(_profile(w, body.get("guest")), base)
+        else:
+            raw = body.get("rules")
+            if not isinstance(raw, list) or not raw:
+                return _err(400, "Approve at least one rule first.")
+            rules = [_rule_from_client(r, len(w.rules) + i + 1) for i, r in enumerate(raw)]
+            w.reseat(rules, base)
+        store.put(w)
     except ValueError as e:
         return _err(400, str(e))
-    try:
-        w.reseat(rules, base)
     except StalePlan:
         return _err(409, "The seating changed since this page loaded. Nothing was changed. "
-                         "Reload to see the latest plan.", version=w.plan.version)
+                         "Reload to see the latest plan.", version=store.get(w.id).plan.version)
     except NoPlan as e:
         return _err(422, e.clash.message, clash=asdict(e.clash))
-    store.put(w)
     return 200, public_view(w)
 
 
-ROUTE = re.compile(r"^/(?:api/)?weddings(?:/([A-Za-z0-9_-]{10,64})(?:/(messages|plans))?)?/?$")
+ROUTE = re.compile(r"^/(?:api/)?weddings(?:/([A-Za-z0-9_-]{10,64})(?:/(messages|plans|guests))?)?/?$")
 
 
 def handle(method: str, path: str, body: dict | None, store: Store,
@@ -189,6 +238,6 @@ def handle(method: str, path: str, body: dict | None, store: Store,
         return 200, public_view(w)
     if sub == "messages" and method == "POST":
         return read_message(w, body, reader)
-    if sub == "plans" and method == "POST":
-        return make_plan(w, body, store)
+    if sub in ("plans", "guests") and method == "POST":
+        return make_plan(w, body, store, profile=sub == "guests")
     return _err(405, "Method not allowed.")

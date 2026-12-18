@@ -61,7 +61,7 @@ def parse_guest_csv(text: str) -> ParseResult:
                         f"{' and '.join(missing)}")
         )
         return result
-    col = {name: header.index(name) for name in COLUMNS if name in header}
+    col = {name: header.index(name) for name in [*COLUMNS, "group", "notes"] if name in header}
 
     def cell(row: list[str], name: str) -> str:
         i = col.get(name)
@@ -113,7 +113,9 @@ def parse_guest_csv(text: str) -> ParseResult:
             side=cell(row, "side").lower(),
             age_group=age,  # type: ignore[arg-type]
             mobility_need=mob_raw in YES,
-            tags=tags,
+            tags=list(dict.fromkeys(tags)),
+            group=cell(row, "group"),
+            notes=cell(row, "notes"),
         )
         key = (name.lower(), family.lower())
         if key in seen:
