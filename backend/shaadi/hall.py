@@ -1,7 +1,7 @@
-"""Forty round tables. The stage is above rank 5 on the seating board.
+"""Forty round tables. The stage is in front of the first row.
 
 Tables are numbered left to right from the stage. The entrance is on the
-left (file A) and the food counters on the right (file H).
+left and the food counters on the right.
 """
 from __future__ import annotations
 

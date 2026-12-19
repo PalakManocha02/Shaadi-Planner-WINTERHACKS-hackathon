@@ -1,4 +1,4 @@
-"""Rebuild the fictional 400-person CSV and its curated starting board."""
+"""Rebuild the fictional 400-person CSV and its curated seating plan."""
 from collections import defaultdict
 import json
 import pathlib
@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from shaadi.guests_csv import parse_guest_csv  # noqa: E402
 from shaadi.hall import preset_hall  # noqa: E402
-from shaadi.sample import CLUBS, SAMPLE_PLAN_PATH, sample_csv  # noqa: E402
+from shaadi.sample import VISITORS, SAMPLE_PLAN_PATH, sample_csv  # noqa: E402
 
 csv = sample_csv()
 parsed = parse_guest_csv(csv)
@@ -30,7 +30,7 @@ hosts = {
     32: "Iyer Das", 33: "Khanna Shah Nair", 34: "Bhatia Mitra Bose",
     39: "Tiwari Thomas Kohli Khan", 40: "Kapoor Sen",
 }
-visitors = iter(zip(*(club[2].split() for club in CLUBS), strict=True))
+visitors = iter(zip(*(group[2].split() for group in VISITORS), strict=True))
 assignment = {}
 for table in preset_hall():
     names = hosts[table.id].split() if table.id in hosts else next(visitors)
