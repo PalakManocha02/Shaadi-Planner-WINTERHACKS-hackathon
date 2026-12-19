@@ -5,6 +5,8 @@ import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { SeatPass } from '../components/SeatPass'
 import { Graph } from '../graph/Graph'
+import { SmallWorld } from '../graph/SmallWorld'
+import { paths, pickPair, type Pair } from '../graph/connections'
 import { buildNetwork } from '../graph/layout'
 import { circles, colorOf, groupOf, matches, tagName } from '../people'
 import type { WeddingView } from '../types'
@@ -12,6 +14,7 @@ import { GuestForm, Profile } from './Profile'
 import { StartScreen } from './StartScreen'
 import { GuestList, Seating } from './Views'
 import { Twists } from '../twists/Twists'
+import { draft, type Scenario } from '../twists/scenarios'
 import './screens.css'
 
 const tabs = [
@@ -46,6 +49,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [modal, setModal] = useState<Modal>(null)
   const [passFor, setPassFor] = useState<string>()
   const [session, setSession] = useState(0)
+  const [start, setStart] = useState<Scenario>()
+  const [pair, setPair] = useState<Pair>()
   const [message, setMessage] = useState(wedding.warnings?.length ? 'Possible duplicates — ' + wedding.warnings.join(' · ') : '')
   const search = useRef<HTMLInputElement>(null)
   const guests = useMemo(() => wedding.guests.filter(g => g.status === 'coming'), [wedding])
@@ -54,6 +59,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
     Number(b === 'vip') - Number(a === 'vip') || a.localeCompare(b))
   const visible = useMemo(() => guests.filter(g => (!group || groupOf(g) === group) && (!tag || g.tags.includes(tag))), [guests, group, tag])
   const network = useMemo(() => buildNetwork(visible, wedding.sample), [visible, wedding.sample])
+  const trail = useMemo(() => pair ? paths(visible, pair.from, pair.tablemates ? wedding.plan.assignment : undefined)
+    .get(pair.to) ?? [] : undefined, [pair, visible, wedding.plan.assignment])
   const guest = guests.find(g => g.id === selected)
   const recipient = guests.find(g => g.id === passFor)
   const results = guests.filter(g => matches(g, query))
@@ -74,6 +81,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         setSearching(false)
         setQuery('')
         setMobileMenu(false)
+        setPair(undefined)
         setExpanded(false)
       }
     }
@@ -82,6 +90,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   }, [modal, selected])
 
   function filter(nextGroup = '', nextTag = '') {
+    setPair(undefined)
     if (view === 'twists' && (nextGroup || nextTag)) setView('graph')
     setGroup(nextGroup)
     setTag(nextTag)
@@ -102,6 +111,27 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   function seatPass(id: string) {
     setPassFor(id)
     show('pass')
+  }
+
+  function trace(id?: string) {
+    if (id) filter()
+    const list = id ? guests : visible
+    setPair(pickPair(list, id ?? list[0].id, wedding.plan.assignment))
+    setSelected(undefined)
+    setExpanded(false)
+    setView('graph')
+  }
+
+  function rehearse(type: 'together' | 'apart') {
+    if (!pair) return
+    setStart({
+      title: type === 'together' ? 'Together at last' : 'A little distance',
+      caption: 'Preview the ripple effect of this pairing.',
+      rules: [draft(type, pair.from, pair.to)],
+    })
+    setSession(n => n + 1)
+    filter()
+    setView('twists')
   }
 
   return (
@@ -178,12 +208,16 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         <button className="primary add" aria-label="Add guest" onClick={() => show('new')}><Plus /><span>Add guest</span></button>
       </header>
       <div className="content">
-        {view === 'graph' && <Graph network={network} sample={wedding.sample} title={event.name}
-          selected={selected} onOpen={open} expanded={expanded} onExpand={() => setExpanded(!expanded)} />}
+        {view === 'graph' && <div className={'network-view' + (pair ? ' tracing' : '')}>
+          <Graph network={network} sample={wedding.sample} title={event.name} trail={trail} trace={() => trace()}
+            selected={selected} onOpen={open} expanded={expanded} onExpand={() => setExpanded(!expanded)} />
+          {pair && <SmallWorld guests={visible} wedding={wedding} pair={pair} setPair={setPair}
+            trail={trail ?? []} open={open} rehearse={rehearse} />}
+        </div>}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
         {view === 'map' && <Seating wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable} />}
         {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
-          <Twists key={session} wedding={wedding} guests={guests} pass={seatPass}
+          <Twists key={session} wedding={wedding} guests={guests} pass={seatPass} start={start}
             onUpdate={w => { onUpdate(w); filter() }} />
         </div>}
         {(group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
@@ -214,6 +248,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         onSaved={(w, id) => {
           onUpdate(w)
           setSession(view === 'twists' ? session + 1 : 0)
+          setStart(undefined)
           filter()
           setSelected(id)
           setTable(w.plan.assignment[id])
@@ -222,6 +257,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
       {modal === 'pass' && recipient && <SeatPass wedding={wedding} guest={recipient}
         title={event.name} date={event.date ? date : ''} close={() => show(null)} />}
       {guest && !modal && <Profile key={guest.id} guest={guest} guests={guests} wedding={wedding}
+        trace={() => trace(guest.id)}
         pass={() => seatPass(guest.id)}
         edit={() => show('edit')} open={open} close={() => setSelected(undefined)}
         table={() => {

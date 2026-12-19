@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Armchair, ChevronRight, Pencil, Plus, X, Link2, Check, Ticket } from 'lucide-react'
+import { Armchair, ChevronRight, Pencil, Plus, X, Link2, Check, Ticket, Route } from 'lucide-react'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
@@ -7,9 +7,10 @@ import { circles, colorOf, groupOf, matches, tagName } from '../people'
 import { SEAT_WORDS } from '../seating'
 import type { Guest, WeddingView } from '../types'
 
-export function Profile({ guest, guests, wedding, edit, open, table, close, pass }: {
+export function Profile({ guest, guests, wedding, edit, open, table, close, pass, trace }: {
   guest: Guest; guests: Guest[]; wedding: WeddingView; edit: () => void
   open: (id: string) => void; table: () => void; close: () => void; pass: () => void
+  trace: () => void
 }) {
   const linked = guests.filter(g => guest.links.includes(g.id))
   const family = guests.filter(g => g.family.toLowerCase() === guest.family.toLowerCase() && g.id !== guest.id)
@@ -25,6 +26,7 @@ export function Profile({ guest, guests, wedding, edit, open, table, close, pass
         <button className="quiet" onClick={pass}><Ticket /> Seat pass</button>
       </div>
       <button className="table-link" onClick={table}><Armchair /> Table {wedding.plan.assignment[guest.id]}<ChevronRight /></button>
+      {guests.length > 1 && <button className="table-link trace-link" onClick={trace}><Route/> Trace a connection<ChevronRight/></button>}
       <dl>
         <dt>Group</dt><dd><i className="dot" style={{ background: colorOf(group) }}/>{group}</dd>
         <dt>Family</dt><dd>{guest.family}</dd>

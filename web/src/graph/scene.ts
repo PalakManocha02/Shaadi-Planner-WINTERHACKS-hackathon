@@ -78,6 +78,7 @@ export class GuestScene {
   network: Network
   title: string
   display: Display
+  trail: number[] = []
   sample: boolean
 
   constructor(canvas: HTMLCanvasElement, network: Network, title: string, sample: boolean, display: Display) {
@@ -151,6 +152,7 @@ export class GuestScene {
     let hit = -1, nearest = Infinity
     for (const [i, p] of this.projected.entries()) {
       const d = Math.hypot(x - p.x, y - p.y)
+      if (this.trail.includes(i) && d < Math.max(p.r, 13) + padding) return i
       if (d < p.r + padding && d < nearest) {
         hit = i
         nearest = d
@@ -252,6 +254,8 @@ export class GuestScene {
     const coords = this.projected
     const focused = this.hover >= 0 ? this.hover : this.current
     const adjacent = new Set<number>([focused])
+    const tracing = this.trail.length > 1
+    if (tracing) ctx.globalAlpha = .23
     for (const { a, b, kind } of edges) {
       const active = focused >= 0 && (a === focused || b === focused)
       if (active) { adjacent.add(a); adjacent.add(b) }
@@ -263,12 +267,41 @@ export class GuestScene {
       line(ctx, p, q, color + (active ? 'ed' : focused >= 0 ? '18' : alpha),
         active || kind === 'link' ? 1.65 : 0.92)
     }
+    ctx.globalAlpha = 1
+    if (tracing) {
+      ctx.shadowColor = '#ffb44b'
+      ctx.shadowBlur = 9
+      for (let i = 1; i < this.trail.length; i++) {
+        const a = coords[this.trail[i - 1]], b = coords[this.trail[i]]
+        if (!a || !b) continue
+        // Curve around intermediate faces so a crossing never looks like a hop.
+        const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1
+        let bend = 0
+        for (const index of this.trail) {
+          const p = coords[index]
+          if (!p || p === a || p === b) continue
+          const along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / length
+          const across = ((p.x - a.x) * dy - (p.y - a.y) * dx) / length
+          if (along > 0 && along < length && Math.abs(across) < Math.max(p.r, 13) + 6) {
+            bend = (across > 0 ? -1 : 1) * Math.min(72, length * .5)
+            break
+          }
+        }
+        ctx.strokeStyle = '#ffdf9c'
+        ctx.lineWidth = 2.3
+        ctx.beginPath()
+        ctx.moveTo(a.x, a.y)
+        ctx.quadraticCurveTo((a.x + b.x) / 2 + dy * bend / length, (a.y + b.y) / 2 - dx * bend / length, b.x, b.y)
+        ctx.stroke()
+      }
+      ctx.shadowBlur = 0
+    }
 
     const faces: number[] = []
     for (const [i, p] of coords.entries()) {
       const node = points[i]
       if (isFace(node)) { faces.push(i); continue }
-      ctx.globalAlpha = focused >= 0 && !adjacent.has(i) ? 0.27 : Math.min(1, p.scale)
+      ctx.globalAlpha = tracing ? 0.22 : focused >= 0 && !adjacent.has(i) ? 0.27 : Math.min(1, p.scale)
       const r = p.r * (i === focused ? 1.45 : 1)
       ctx.drawImage(bead(node.color), p.x - r * 4.5, p.y - r * 4.5, 9 * r, 9 * r)
       if (i === focused) ring(ctx, p.x, p.y, r + 4, node.color, 1.5)
@@ -276,12 +309,12 @@ export class GuestScene {
     const occupied = [[center.x, center.y, center.r + 46, center.r + 34]]
     for (const i of faces) {
       const p = coords[i]
-      ctx.globalAlpha = focused >= 0 && !adjacent.has(i) ? 0.42 : 1
+      ctx.globalAlpha = tracing ? 0.28 : focused >= 0 && !adjacent.has(i) ? 0.42 : 1
       this.face(points[i].photo, p, points[i].color, points[i].guest.name)
       if (i === focused) ring(ctx, p.x, p.y, p.r + 6, '#fff', 1.5)
       occupied.push([p.x, p.y, p.r + 3, p.r + 3])
     }
-    ctx.globalAlpha = 1
+    ctx.globalAlpha = tracing ? .35 : 1
     this.face(0, center, '#bb9aff')
     if (this.sample && display.photos) {
       const y = center.y + center.r + 1
@@ -298,10 +331,26 @@ export class GuestScene {
     }
     const label = this.title.length > 26 ? this.title.slice(0, 25) + '…' : this.title
     this.caption(label, center.x, center.y + center.r + 34, tall ? 14 : 16)
+    ctx.globalAlpha = 1
+    if (tracing) this.trail.forEach((i, step) => {
+      const p = coords[i]
+      if (!p) return
+      const radius = Math.max(p.r, 13)
+      const node = points[i]
+      this.face(node.photo, { ...p, r: radius }, '#ffcf83', node.guest.name)
+      const x = p.x + radius * .8, y = p.y - radius * .8
+      ctx.fillStyle = '#ffcf83'
+      ctx.beginPath()
+      ctx.arc(x, y, 9, 0, 2 * Math.PI)
+      ctx.fill()
+      ctx.fillStyle = '#24142a'
+      ctx.font = 'bold 11px "DM Sans Variable", sans-serif'
+      ctx.fillText(String(step + 1), x, y + 4)
+    })
     const labelSize = tall ? 11 : 12
     const indices = [...faces, ...coords.map((_, i) => i).filter(i => !faces.includes(i))]
     for (const i of indices) {
-      if (i === focused || (focused >= 0 && !adjacent.has(i))) continue
+      if (tracing || i === focused || (focused >= 0 && !adjacent.has(i))) continue
       const p = coords[i]
       if (!display.labels || (!isFace(points[i]) && this.zoom < 1.45 && points.length > 16 && display.photos)) continue
       const name = points[i].guest.name

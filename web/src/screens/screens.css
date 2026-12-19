@@ -78,6 +78,36 @@ kbd {
 .options p { font-size: 12px; margin-top: 12px }
 .content, .graph { position: relative; min-height: 0; height: 100%; overflow: hidden }
 .twist-host { height: 100% }
+.network-view { height: 100%; container-type: inline-size }
+.network-view.tracing { display: grid; grid-template-columns: minmax(0, 1fr) 318px }
+.trace { color: #ffda9f; border-color: #5a4632; background: #251e1c; padding: 0 12px; font-size: 13px }
+.table-link.trace-link { margin-top: -13px; color: #ffda9f }
+.small-world { padding: 16px 17px; background: var(--surface); border-left: 1px solid var(--line); overflow: auto }
+.trail-heading { display: flex; align-items: center; gap: 7px; color: #ffda9f; margin-bottom: 8px }
+.trail-heading h2 { margin-right: auto }
+.endpoints { display: grid; gap: 8px; margin: 16px 0 12px }
+.endpoints label { grid-template-columns: 42px 1fr; align-items: center }
+.endpoints select { font-size: 13px; text-overflow: ellipsis }
+.chain, .try-pair { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line) }
+.chain .person { font-size: 13px; padding: 6px; gap: 9px }
+.chain .person b { color: #ffda9f; width: 14px }
+.chain div p { margin-left: 12px; padding: 6px 0 6px 23px; border-left: 1px dashed #b7854c; color: #d5c1a4; overflow-wrap: anywhere }
+.try-pair .quiet { margin: 9px 7px 0 0; padding: 0 11px }
+.tracing .hints { display: none }
+@container (max-width: 820px) {
+  .trace span { display: none }
+  .trace { height: 33px; width: 33px; padding: 0 }
+  .tracing .graph .view-heading { padding: 14px }
+  .tracing .segment svg { display: none }
+}
+@media (max-width: 1080px) {
+  .network-view.tracing { grid-template-columns: 100%; grid-template-rows: 50% 50% }
+  .small-world { border-top: 1px solid var(--line); border-left: none; padding-top: 10px }
+  .endpoints { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 10px }
+  .endpoints label { grid-template-columns: minmax(0,1fr) }
+  .tracing .zoom, .tracing .graph .stats { display: none }
+  .tracing .graph .view-heading { padding: 10px 14px }
+}
 .profile-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
 .profile-tools .quiet { color: #ffd290 }
 .seat-pass canvas {
