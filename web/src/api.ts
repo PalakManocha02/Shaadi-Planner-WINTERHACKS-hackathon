@@ -1,4 +1,4 @@
-import type { Clash, Guest, MessageReading, Preview, Request, WeddingView } from './types'
+import type { Clash, Guest, HallDraft, HallSpec, MessageReading, Preview, Request, Table, WeddingView } from './types'
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api'
 
@@ -37,8 +37,10 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 }
 
 export const api = {
-  openSample: () => call<WeddingView>('POST', '/weddings', { sample: true }),
-  upload: (csv: string) => call<WeddingView>('POST', '/weddings', { csv }),
+  openSample: (hall?: HallSpec) => call<WeddingView>('POST', '/weddings', { sample: true, hall }),
+  upload: (csv: string, hall?: HallSpec) => call<WeddingView>('POST', '/weddings', { csv, hall }),
+  previewHall: (hall: HallSpec) => call<{ tables: Table[]; seats: number }>('POST', '/halls/preview', { hall }),
+  readHall: (photos: string[]) => call<HallDraft>('POST', '/halls/read', { photos }),
   get: (id: string) => call<WeddingView>('GET', `/weddings/${id}`),
   interpret: (w: WeddingView, text: string) =>
     call<MessageReading>('POST', `/weddings/${w.id}/messages`, { text }),

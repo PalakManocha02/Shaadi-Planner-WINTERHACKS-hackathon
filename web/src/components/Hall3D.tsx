@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Matrix4, Vector3 } from 'three'
 import { colorOf, groupOf } from '../people'
-import { describeTable, seatedAt, type SeatKind } from '../seating'
+import { describeTable, seatedAt, sideOf, type SeatKind } from '../seating'
 import type { MapProps as Props } from './HallMap'
 
 type Pose = { yaw: number; tilt: number }
@@ -42,20 +42,29 @@ function chair(kind: SeatKind, tilt: number, group?: string) {
   return image
 }
 
+// Room for a food or entrance counter along the back wall, when the hall has one there.
+const backDepth = (tables: Props['tables']) =>
+  [sideOf(tables, 'near_entrance'), sideOf(tables, 'near_food')].includes('back') ? 110 : 0
+
 function place(t: Props['tables'][number], tables: Props['tables']) {
   const { row: rows, col: cols } = tables[tables.length - 1]
-  return { x: (t.col - (cols + 1) / 2) * 160, z: (t.row - (rows + 1) / 2) * 160 + DANCE / 2 }
+  return { x: (t.col - (cols + 1) / 2) * 160, z: (t.row - (rows + 1) / 2) * 160 + DANCE / 2 - backDepth(tables) / 2 }
 }
 
 function createRoom(canvas: HTMLCanvasElement, props: Props) {
   const ctx = canvas.getContext('2d')!
   const targets = canvas.parentElement!.querySelector<HTMLDivElement>('.hall-targets')!
   const { row: rows, col: cols } = props.tables[props.tables.length - 1]
-  const width = cols * 160 + 214, depth = rows * 160 + 112 + DANCE
+  const back = backDepth(props.tables)
+  const width = cols * 160 + 214, depth = rows * 160 + 112 + DANCE + back
+  const middle = DANCE / 2 - back / 2
+  const wall = (label: string, side: string | null, height: number) => side === 'back'
+    ? { label, x: 0, z: -28 + depth / 2 - 50, w: 360, d: 70, height }
+    : { label, x: (side === 'right' ? 1 : -1) * (width / 2 - 53), z: middle, w: 82, d: 192, height }
   const zones = [
     { label: 'Stage', x: 0, z: -depth / 2 + 9, w: 320, d: 70, height: 17 },
-    { label: 'Entrance', x: -width / 2 + 53, z: DANCE / 2, w: 82, d: 192, height: 2 },
-    { label: 'Food', x: width / 2 - 53, z: DANCE / 2, w: 82, d: 192, height: 13 },
+    wall('Entrance', sideOf(props.tables, 'near_entrance') ?? 'left', 2),
+    wall('Food', sideOf(props.tables, 'near_food') ?? 'right', 13),
   ]
   const tables = props.tables.map(t => ({
     table: t, ...place(t, props.tables), seated: seatedAt(props.guests, props.assignment, t.id),

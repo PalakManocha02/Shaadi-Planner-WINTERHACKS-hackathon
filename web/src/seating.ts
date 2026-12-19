@@ -32,3 +32,14 @@ export function describeTable(t: Table, seated: Guest[]) {
   return `Table ${t.id}: ${parts.join(', ') || 'no guests'}, ${free} free seat${free === 1 ? '' : 's'}` +
     (t.near_dance_floor ? ', next to the dance floor' : '')
 }
+
+/** Which wall a feature sits on, read from the tables themselves (stage is always at the front). */
+export function sideOf(tables: Table[], feature: 'near_entrance' | 'near_food'): 'left' | 'right' | 'back' | null {
+  const marked = tables.filter(t => t[feature])
+  if (!marked.length) return null
+  const rows = Math.max(...tables.map(t => t.row)), cols = Math.max(...tables.map(t => t.col))
+  if (marked.every(t => t.col === 1) && cols > 1) return 'left'
+  if (marked.every(t => t.col === cols) && cols > 1) return 'right'
+  if (marked.every(t => t.row === rows)) return 'back'
+  return marked[0].col === 1 ? 'left' : 'right'
+}

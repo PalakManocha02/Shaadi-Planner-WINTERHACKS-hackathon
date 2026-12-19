@@ -63,3 +63,36 @@
   .directory section { break-inside: avoid; padding-block: 4mm; border-top: 1px solid #bbb; font-size: 10.5pt; line-height: 1.55; overflow-wrap: anywhere }
   .directory h2 { font-size: 13pt; margin-bottom: 1mm }
 }
+
+/* Hall setup on the start screen: photos, Nova's draft, fields and preview. */
+dialog:has(.hall-preview) { width: min(900px, 96vw) }
+.hall-setup { display: grid; gap: 14px; padding-bottom: 20px; margin-bottom: 18px; border-bottom: 1px solid var(--line) }
+.hall-choice { height: auto; flex-wrap: wrap }
+.hall-choice button { padding: 8px 12px; font-size: 14px }
+.hall-photos { display: grid; gap: 10px; justify-items: start }
+.hall-photos .muted { line-height: 1.5 }
+.thumbs { display: flex; gap: 10px; flex-wrap: wrap }
+.thumbs figure { position: relative; margin: 0 }
+.thumbs img { width: 132px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line) }
+.thumbs .icon { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; background: #000a; border-radius: 50% }
+.add-photo { width: 132px; height: 88px; border: 1px dashed #514661; border-radius: 8px; background: #101016;
+  display: grid; place-content: center; justify-items: center; gap: 4px; font-size: 14px; color: var(--violet) }
+.add-photo svg { width: 22px }
+.hall-photos .primary svg { width: 16px; margin-right: 6px }
+.spin { animation: spin 1s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+.draft-notes { font-size: 14px; line-height: 1.5; background: #221c33; border: 1px solid #3e3358; border-radius: 10px; padding: 10px 12px; width: 100% }
+.draft-notes p svg { width: 15px; vertical-align: -2px; color: #ceb7ff }
+.draft-notes ul { margin: 6px 0 0 18px; color: var(--secondary) }
+.hall-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start }
+.hall-fields label { font-size: 14px }
+.hall-fields .unsure select { border-color: #e7b75f }
+.hall-fields .unsure small { color: #f2cc85; font-size: 13px }
+.hall-fields .check { grid-column: 1 / -1 }
+.hall-preview { display: grid; gap: 8px }
+.preview-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--secondary) }
+.hall-preview .seating { display: block; height: auto }
+.hall-preview .hall-map { max-height: 340px }
+.hall-preview .model .hall-map { height: 320px }
+.hall-preview .orbit-hint { margin-top: 4px }
+@media (max-width: 640px) { .hall-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) } }

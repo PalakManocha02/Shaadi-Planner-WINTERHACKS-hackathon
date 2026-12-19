@@ -118,3 +118,22 @@ export interface Clash {
   rule_id: string | null
   rule_ids: string[]
 }
+
+export type HallSide = 'left' | 'right' | 'back'
+
+export interface HallSpec {
+  rows: number
+  columns: number
+  seats_per_table: number
+  entrance: HallSide
+  food: HallSide
+  dance_floor: boolean
+}
+
+export interface HallDraft {
+  hall: HallSpec
+  seen: { stage: boolean; dance_floor: boolean }
+  unsure: ('entrance' | 'food')[]
+  visible_tables: number
+  notes: string[]
+}

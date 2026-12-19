@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Guest, Table } from '../types'
 import { colorOf, groupOf } from '../people'
-import { describeTable, seatedAt } from '../seating'
+import { describeTable, seatedAt, sideOf } from '../seating'
 import { Seat } from './Seat'
 
 const TABLE_R = 34
@@ -27,43 +27,53 @@ export interface MapProps {
   onSelect: (table: number) => void
 }
 
-/** Wide: stage on top with the dance floor in front of it, entrance left,
- *  food right (the PRD sketch). Tall (phones): the same hall turned so it fits
- *  360px without sideways scroll: entrance on top, food at the bottom, stage
- *  and dance floor down the left. */
+/** Wide: stage on top with the dance floor in front of it. Tall (phones): the
+ *  same hall turned so it fits 360px without sideways scroll, stage and dance
+ *  floor down the left. The entrance and food sit on whichever wall the hall
+ *  puts them: left, right or back. */
 function geometry(layout: Layout, tables: Table[]) {
   const rows = Math.max(...tables.map(t => t.row)), cols = Math.max(...tables.map(t => t.col))
   const dance = tables.filter(t => t.near_dance_floor).map(t => t.col)
   const [first, last] = dance.length ? [Math.min(...dance), Math.max(...dance)] : [0, 0]
+  const entrance = sideOf(tables, 'near_entrance') ?? 'left', food = sideOf(tables, 'near_food') ?? 'right'
+  const walls: [string, string[]][] = [[entrance, ['Entrance']], [food, ['Food and', 'desserts']]]
+  const back = walls.some(([side]) => side === 'back') ? 70 : 0
   if (layout === 'wide') {
     const width = 400 + (cols - 1) * STEP
     const x = (col: number) => 200 + (col - 1) * STEP
     const y = (row: number) => 220 + (row - 1) * ROW_STEP
     const middle = (y(1) + y(rows)) / 2
+    const height = y(rows) + 90 + back
+    const wall = (side: string, label: string[]): Box => side === 'left'
+      ? { x: 8, y: middle - 70, w: 114, h: 140, label }
+      : side === 'right' ? { x: width - 122, y: middle - 70, w: 114, h: 140, label }
+        : { x: width / 2 - 200, y: height - 60, w: 400, h: 48, label: [label.join(' ')] }
     return {
-      width,
-      height: y(rows) + 90,
+      width, height,
       center: (t: Table) => ({ x: x(t.col), y: y(t.row) }),
       boxes: [
         { x: width / 2 - 160, y: 16, w: 320, h: 44, label: ['Stage'] },
         ...first ? [{ x: x(first) - 60, y: 72, w: x(last) - x(first) + 120, h: 62, label: ['Dance floor'], dance: true }] : [],
-        { x: 8, y: middle - 30, w: 114, h: 60, label: ['Entrance'] },
-        { x: width - 122, y: middle - 70, w: 114, h: 140, label: ['Food and', 'desserts'] },
+        ...walls.map(([side, label]) => wall(side, label)),
       ] as Box[],
     }
   }
+  // Tall: rows run left to right, columns top to bottom. Left wall -> top, right wall -> bottom, back -> far right.
   const x = (row: number) => 212 + (row - 1) * STEP
   const y = (col: number) => 150 + (col - 1) * STEP
-  const width = x(rows) + 90
+  const width = x(rows) + 90 + back
+  const height = y(cols) + 150
+  const wall = (side: string, label: string[]): Box => side === 'left'
+    ? { x: 90, y: 12, w: width - 100, h: 44, label: [label.join(' ')] }
+    : side === 'right' ? { x: 90, y: y(cols) + 94, w: width - 100, h: 44, label: [label.join(' ')] }
+      : { x: width - 56, y: 90, w: 44, h: y(cols) - 30, label: [label.join(' ')] }
   return {
-    width,
-    height: y(cols) + 150,
+    width, height,
     center: (t: Table) => ({ x: x(t.row), y: y(t.col) }),
     boxes: [
       { x: 8, y: 90, w: 44, h: y(cols) - 30, label: ['Stage'] },
       ...first ? [{ x: 64, y: y(first) - 60, w: 64, h: y(last) - y(first) + 120, label: ['Dance floor'], dance: true }] : [],
-      { x: 90, y: 12, w: width - 100, h: 44, label: ['Entrance'] },
-      { x: 90, y: y(cols) + 94, w: width - 100, h: 44, label: ['Food and desserts'] },
+      ...walls.map(([side, label]) => wall(side, label)),
     ] as Box[],
   }
 }
