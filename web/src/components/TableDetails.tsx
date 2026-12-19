@@ -1,5 +1,5 @@
 import type { Guest, Table } from '../types'
-import { SEAT_WORDS } from './Seat'
+import { SEAT_WORDS } from '../seating'
 
 function features(t: Table): string[] {
   const f: string[] = []
@@ -12,11 +12,12 @@ function features(t: Table): string[] {
   return f
 }
 
-export function TableDetails({ table, seated, highlightIds, onClose }: {
+export function TableDetails({ table, seated, highlightIds, onClose, onOpen }: {
   table: Table
   seated: Guest[]
   highlightIds: Set<string>
   onClose: () => void
+  onOpen: (id: string) => void
 }) {
   const free = table.capacity - seated.length
   return (
@@ -37,6 +38,7 @@ export function TableDetails({ table, seated, highlightIds, onClose }: {
         <ul className="guest-list">
           {seated.map((g) => (
             <li key={g.id} className={highlightIds.has(g.id) ? 'is-match' : undefined}>
+              <button onClick={() => onOpen(g.id)}>
               <span className="guest-name">
                 {g.name}{g.known_as && <span className="muted"> ({g.known_as})</span>}
               </span>
@@ -44,6 +46,7 @@ export function TableDetails({ table, seated, highlightIds, onClose }: {
                 {g.family} family · {SEAT_WORDS[g.age_group]}
                 {g.mobility_need && ' · Needs step-free access'}
               </span>
+              </button>
             </li>
           ))}
         </ul>

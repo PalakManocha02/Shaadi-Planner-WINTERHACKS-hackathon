@@ -9,6 +9,9 @@ export interface Guest {
   age_group: AgeGroup
   mobility_need: boolean
   tags: string[]
+  group: string
+  notes: string
+  links: string[]
   status: 'coming' | 'cancelled'
 }
 
@@ -61,6 +64,7 @@ export interface Plan {
 
 export interface WeddingView {
   id: string
+  sample: boolean
   guests: Guest[]
   tables: Table[]
   rules: Rule[]

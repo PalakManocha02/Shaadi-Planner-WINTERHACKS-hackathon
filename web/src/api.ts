@@ -1,4 +1,4 @@
-import type { Clash, WeddingView } from './types'
+import type { Clash, Guest, WeddingView } from './types'
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api'
 
@@ -40,4 +40,7 @@ export const api = {
   openSample: () => call<WeddingView>('POST', '/weddings', { sample: true }),
   upload: (csv: string) => call<WeddingView>('POST', '/weddings', { csv }),
   get: (id: string) => call<WeddingView>('GET', `/weddings/${id}`),
+  saveGuest: (w: WeddingView, guest: Guest) => call<WeddingView>('POST', `/weddings/${w.id}/guests`, {
+    base_version: w.plan.version, guest: { ...guest, id: guest.id || undefined },
+  }),
 }

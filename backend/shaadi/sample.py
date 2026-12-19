@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from .guests_csv import COLUMNS
+from .models import Guest
 
 # family, side, then members as "name|known_as|age|mobility|tags"
 # age: e=elder, a=adult, c=child, i=infant; mobility: y or blank
@@ -102,3 +103,25 @@ SAMPLE_PLAN_PATH = Path(__file__).parent / "data" / "sample_plan.json"
 def sample_plan() -> dict[str, int]:
     """The frozen first plan for the sample wedding (see scripts/freeze_sample_plan.py)."""
     return json.loads(SAMPLE_PLAN_PATH.read_text())["assignment"]
+
+
+def sample_profiles(guests: list[Guest]) -> None:
+    """Fictional social circles for exploring the sample graph."""
+    groups = {
+        "Bride's family": {"Sharma", "Mehra", "Kapoor", "Agarwal", "Khanna"},
+        "Groom's family": {"Verma", "Gupta", "Malhotra", "Singh", "Bansal"},
+        "Family friends": {"Iyer", "Joshi", "Patel", "Tiwari"},
+        "Colleagues": {"Chopra", "Saxena", "Menon", "Das"},
+    }
+    for guest in guests:
+        guest.group = next((group for group, families in groups.items()
+                            if guest.family in families), "Friends")
+        if guest.known_as:
+            guest.tags.append("vip")
+        if guest.family in {"Iyer", "Mehra", "Bhatia", "Nair", "Gupta"}:
+            guest.tags.append("out of town")
+        if guest.family in {"Sharma", "Patel", "Verma", "Rao", "Joshi", "Das"}:
+            guest.tags.append("vegetarian")
+        if guest.name in {"Riya Sharma", "Riya Kapoor", "Priya Malhotra", "Kunal Mehra",
+                          "Zoya Khan", "Kabir Sethi", "Arjun Menon", "Krupa Patel"}:
+            guest.tags.append("wedding party")

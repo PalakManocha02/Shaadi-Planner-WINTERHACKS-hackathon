@@ -25,6 +25,9 @@ class Guest:
     mobility_need: bool = False
     tags: list[str] = field(default_factory=list)
     status: Literal["coming", "cancelled"] = "coming"
+    group: str = ""
+    notes: str = ""
+    links: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)

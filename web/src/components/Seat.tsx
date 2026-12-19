@@ -1,14 +1,4 @@
-import type { AgeGroup } from '../types'
-
-export type SeatKind = AgeGroup | 'free'
-
-export const SEAT_WORDS: Record<SeatKind, string> = {
-  elder: 'Elder',
-  adult: 'Adult',
-  child: 'Child',
-  infant: 'Infant',
-  free: 'Free seat',
-}
+import { SEAT_WORDS, type SeatKind } from '../seating'
 
 /** One seat. Kinds differ by lightness and by an inner mark, never by colour alone. */
 export function Seat({ kind, cx, cy, r, moved = false }: {
