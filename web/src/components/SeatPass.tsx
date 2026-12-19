@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download } from 'lucide-react'
-import { square } from '../seating'
 import { Dialog } from './Dialog'
 import type { Guest, Table, WeddingView } from '../types'
 
@@ -10,11 +9,13 @@ const themes = [
   { name: 'Mint', paper: '#c9f3e8', ink: '#0e3341', accent: '#116661', bloom: '#ffbe4a' },
 ]
 type Design = {
-  sample: boolean; title: string; date: string; name: string; table: Table; tables: Table[]; version: number
+  title: string; date: string; name: string; table: Table; tables: Table[]; version: number
 }
 
 function directions(t: Table) {
-  return 'Row ' + t.row + ' from the mandap · Column ' + t.col + ' from the left'
+  const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth']
+  return (t.row === 1 ? 'Front' : nth[t.row - 1].replace(/^./, c => c.toUpperCase())) + ' row · ' +
+    nth[t.col - 1] + ' table from the left facing the stage'
 }
 
 // The same drawing is used on screen and in the PNG. Only public wayfinding
@@ -69,10 +70,10 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
     flower(270 + (i - 4) * 44, 58 + offset * 6, i === 4 ? 1 : .65 - offset * .06)
   }
   type(title, 112, 34, true)
-  type(info.sample ? 'FICTIONAL WEDDING' + (date ? ' · ' + date : '') : date || 'W E D D I N G   D A Y', 147, 16, false, accent)
+  type(date || 'W E D D I N G   D A Y', 147, 16, false, accent)
   type('R E S E R V E D   F O R', 197, 12)
   type(name, 233, 37, true)
-  type(square(table, tables) + ' · Table ' + table.id, 305, 55, true, accent)
+  type('Table ' + table.id, 305, 67, true, accent)
   type(directions(table), 355, 16)
 
   ctx.setLineDash([4, 6])
@@ -82,7 +83,7 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
   ctx.stroke()
   ctx.setLineDash([])
   for (const x of [0, 540]) dot(x, 391, 21, ink)
-  type('M A N D A P', 422, 13)
+  type('S T A G E', 422, 13)
   const { row: rows, col: cols } = tables[tables.length - 1]
   for (const t of tables) {
     const x = 270 + (t.col - (cols + 1) / 2) * (390 / cols), y = 536 + (t.row - (rows + 1) / 2) * (190 / rows)
@@ -92,9 +93,9 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
     if (target) dot(x, y, 16, ink)
     ctx.font = '700 14px "DM Sans Variable", sans-serif'
     ctx.fillStyle = target ? paper : ink
-    ctx.fillText(square(t, tables), x, y + 1)
+    ctx.fillText(String(t.id), x, y + 1)
   }
-  for (const [x, label] of [[54, 'ENTRANCE'], [486, 'BUFFET']] as const) {
+  for (const [x, label] of [[54, 'ENTRANCE'], [486, 'FOOD']] as const) {
     ctx.save()
     ctx.translate(x, 528)
     ctx.rotate(x === 54 ? -Math.PI / 2 : Math.PI / 2)
@@ -115,11 +116,11 @@ export function SeatPass({ wedding, guest, title, date, close }: {
   const [copied, setCopied] = useState(false)
   const [manual, setManual] = useState(false)
   const [ready, setReady] = useState(false)
-  const message = (wedding.sample ? 'Fictional wedding · ' : '') + 'Hi ' + guest.name + '! Your seat for ' + title + (date ? ' on ' + date : '') +
-    ' is at ' + square(table, wedding.tables) + ' (Table ' + table.id + ')' + '. ' + directions(table) + '. See you there!'
+  const message = 'Hi ' + guest.name + '! Your seat for ' + title + (date ? ' on ' + date : '') +
+    ' is at Table ' + table.id + '. ' + directions(table) + '. See you there!'
   useEffect(() => {
     let mounted = true
-    const details = { sample: wedding.sample, title, date, name: guest.name, table, tables: wedding.tables, version: wedding.plan.version }
+    const details = { title, date, name: guest.name, table, tables: wedding.tables, version: wedding.plan.version }
     void Promise.allSettled([document.fonts.load('580 37px "Fraunces Variable"'), document.fonts.ready]).then(() => {
       if (!mounted) return
       draw(canvas.current!, details, theme)

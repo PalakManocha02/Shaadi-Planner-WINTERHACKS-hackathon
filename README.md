@@ -11,9 +11,9 @@ into seating rules for the planner to review.
 Once the planner approves the rules, the solver updates the seating or explains
 why the changes won't fit.
 
-The app opens **Grandmaster Hall**, the invented wedding of
-**Kavin Raghavan & Lilla Fodor**. The 400 invented guests include chess clubs
-from Chennai and Budapest. No real wedding is implied. The graph, guest list, hall and
+The app opens the invented wedding of **Aanya & Vihaan**: 400 invented guests at
+40 tables, including out-of-town families from Chennai and Lucknow. No real
+wedding is implied. The graph, guest list, hall and
 **Plot twists** share the same guest profiles and seating plan. Amazon Nova on AWS
 Bedrock turns English and Hinglish messages into editable suggestions, with an
 offline phrasebook as the fallback.
@@ -27,24 +27,25 @@ starts up.
 
 > **Every guest in this repo is invented.** Please don't upload real guest data.
 
-## Read the seating board
+## Read the seating map
 
-[Open the printable sample plan](docs/grandmaster-hall.pdf) or start the app
-to explore 40 tables of ten. The hall uses eight chess files and five ranks.
-The mandap faces rank 5. Column A is step-free by the entrance, and column H
-is by the buffet. **A5** is Table 1 and **H1** is Table 40. The dots represent
-people at a table. Their order is for display only.
+Open **Seating map** to explore 40 round tables of ten in five rows of eight.
+The stage is at the front, with the **dance floor** directly in front of it,
+next to tables 3 to 6. The entrance and the step-free tables are on the left,
+and food is on the right. Seats show who sits there by shade and by an inner
+mark (elder, adult, child, infant or free), never by colour alone.
 
-- Search by name, table number or square with Ctrl+K or Cmd+K. Use the
-  arrow keys on the board and press Enter to inspect a table.
-- Color seats by group or age. Filter for **Chennai**, **Budapest** or
-  **Chess club** to see where visiting families sit.
+- Elders and infants are seated away from the dance floor and its speakers.
+  The solver treats those tables as a poor fit for them, and the sample plan
+  keeps them elsewhere.
+- Search by name or table number with Ctrl+K or Cmd+K. Choose a table to see
+  its guests; the arrows in the panel step through the tables.
 - To exchange two seats, use the swap arrows beside a guest, pick another
   table and choose the second guest with the same arrows. Review the two
   destinations and confirm. Only those two people move. A swap must keep
   every approved rule and every step-free requirement. **Undo swap**
   restores the original positions until the next edit.
-- **Print plan** includes the whole board and a table-by-table guest directory.
+- **Print** includes the hall map and a table-by-table guest directory.
   The printout includes names. Keep it with the planning team and send each
   guest their own seat pass. The sample fills the room, so an extra arrival
   requires a cancellation in the same rehearsal or an earlier one.
@@ -125,13 +126,14 @@ invalidates older previews. Reload the wedding to start from the latest plan.
 - **Guest list** sorts by name, group, family, age or table. Use Ctrl+K or
   Cmd+K in any view to find a guest by name, nickname, family, group or tag.
   Searching for **Nani** opens Kamla Sharma's profile.
-- **Seating board** starts in 2D. Switch to 3D to rotate and tilt the
-  hall. Three.js and the graph load on demand. The 2D board uses SVG.
+- **Seating map** starts in 3D on wide screens and 2D on phones, and keeps
+  your choice for the session. Drag to rotate and tilt the 3D hall. Three.js
+  and the graph load on demand. The 2D map uses SVG.
 - **Photo relay** on the map pairs occupied tables for group-photo prompts.
   Each table hands off to the next. Progress stays in this browser while the
   same tables are occupied. Use your own camera. The app stores no photos.
 - **Seat pass** on a profile creates a 1080 × 1400 PNG in three colorways.
-  The guest gets a square, table number, directions and a hall map. Notes, other
+  The guest gets a table number, directions and a hall map. Notes, other
   guests, seating rules and the editable wedding link stay off the pass.
   Reissue passes to guests who move after a seating change.
 - **Add guest** or open a profile and choose **Edit guest**. Type a group
@@ -189,7 +191,7 @@ When no plan fits, the old plan stays and the app says why: first a seat count
 ```
 backend/shaadi/        solver and rules core (no AWS dependency)
   models.py            Guest, Table, Rule
-  hall.py              five ranks of eight tables of ten
+  hall.py              five rows of eight tables of ten, with the dance floor
   guests_csv.py        F1 guest list upload and checks
   sample.py            the 400-guest sample wedding
   solver.py            F2 / F6 / F8 CP-SAT model and clash explanation

@@ -6,8 +6,8 @@ mobility needs at a step-free table, and every approved rule.
 Preferences in the individual seat model, strongest first:
   1. move the fewest existing guests      (skipped on the first plan)
   2. keep each family at one table        (as few tables as possible)
-  3. place elders well     near the entrance, away from the speakers
-  4. place infants well    away from the speakers, stroller space
+  3. place elders well     near the entrance, away from the dance floor and speakers
+  4. place infants well    away from the dance floor and speakers, stroller space
   5. place children well   near food, away from the hot counter
   6. seat guests who share a tag together
 
@@ -195,10 +195,10 @@ class _Model:
         for g in self.guests:
             if g.age_group == "elder":
                 terms["elders"] += bad(g, lambda t: not t.near_entrance)
-                terms["elders"] += bad(g, lambda t: t.near_speakers)
+                terms["elders"] += bad(g, lambda t: t.loud)
                 ub["elders"] += 2
             elif g.age_group == "infant":
-                terms["infants"] += bad(g, lambda t: t.near_speakers)
+                terms["infants"] += bad(g, lambda t: t.loud)
                 terms["infants"] += bad(g, lambda t: not t.stroller_space)
                 ub["infants"] += 2
             elif g.age_group == "child":
@@ -280,7 +280,7 @@ def _pack(guests: list[Guest], tables: list[Table]) -> dict[str, int]:
                 def priority(t):
                     return (t.id not in placed, -min(free[t.id], len(pending)),
                             "elder" in ages and not t.near_entrance,
-                            bool(ages & {"elder", "infant"}) and t.near_speakers,
+                            bool(ages & {"elder", "infant"}) and t.loud,
                             "infant" in ages and not t.stroller_space,
                             "child" in ages and (not t.near_food or t.near_hot_counter),
                             -len(shared & tags[t.id]), free[t.id], t.id)

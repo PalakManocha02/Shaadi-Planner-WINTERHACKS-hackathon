@@ -4,7 +4,7 @@ import { api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { circles, colorOf, groupOf, matches, tagName } from '../people'
-import { address, SEAT_WORDS } from '../seating'
+import { SEAT_WORDS } from '../seating'
 import type { Guest, WeddingView } from '../types'
 
 export function Profile({ guest, guests, wedding, edit, open, table, close, pass, trace }: {
@@ -25,7 +25,7 @@ export function Profile({ guest, guests, wedding, edit, open, table, close, pass
         <button className="primary" onClick={edit}><Pencil /> Edit guest</button>
         <button className="quiet" onClick={pass}><Ticket /> Seat pass</button>
       </div>
-      <button className="table-link" onClick={table}><Armchair /> Table {wedding.plan.assignment[guest.id]} · {address(wedding.plan.assignment[guest.id], wedding.tables)}<ChevronRight /></button>
+      <button className="table-link" onClick={table}><Armchair /> Table {wedding.plan.assignment[guest.id]}<ChevronRight /></button>
       {guests.length > 1 && <button className="table-link trace-link" onClick={trace}><Route/> Trace a connection<ChevronRight/></button>}
       <dl>
         <dt>Group</dt><dd><i className="dot" style={{ background: colorOf(group) }}/>{group}</dd>

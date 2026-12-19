@@ -1,7 +1,18 @@
-import { ChessKing, ChessQueen } from 'lucide-react'
-import { file, seatedAt, square } from '../seating'
-import { pieces, seatColor } from './board'
+import { useEffect, useState } from 'react'
 import type { Guest, Table } from '../types'
+import { describeTable, seatedAt } from '../seating'
+import { Seat } from './Seat'
+
+const TABLE_R = 34
+const ORBIT = 57
+const SEAT_R = 11
+const STEP = 150
+const ROW_STEP = 160
+const REACH = ORBIT + SEAT_R + 4
+
+type Layout = 'wide' | 'tall'
+
+interface Box { x: number; y: number; w: number; h: number; label: string[]; dance?: boolean }
 
 export interface MapProps {
   tables: Table[]
@@ -9,73 +20,153 @@ export interface MapProps {
   assignment: Record<string, number>
   selected: number | null
   highlighted: Set<number>
-  matches: Set<string>
-  ages: boolean
   relay?: boolean
+  moved?: Set<string>
   onSelect: (table: number) => void
 }
 
-export function HallMap({ tables, guests, assignment, selected, highlighted, matches, ages, onSelect, relay }: MapProps) {
-  const { row: rows, col: cols } = tables[tables.length - 1]
-  return <div className="board-frame">
-    <div className="mandap">
-      <svg className="skyline" viewBox="0 0 130 34" aria-hidden="true">
-        <path d="M0 32H130M6 31V23H17L22 17L27 23H40V31M14 23V31M30 23V31M18 31V27Q22 22 26 27V31
-          M45 31V25L48 23V20L51 18V15L54 13V10L57 8V6Q65 2 73 6V8L76 10V13L79 15V18L82 20V23L85 25V31
-          M43 25H87M47 20H83M50 15H80M53 10H77M60 31V27H70V31M61 7V3M65 7V1M69 7V3
-          M52 28H56M74 28H78M57 22H59M64 22H66M71 22H73M60 17H62M68 17H70M63 12H67
-          M90 31V23H103L108 17L113 23H124V31M100 23V31M116 23V31M104 31V27Q108 22 112 27V31"/>
-      </svg>
-      <i/><ChessQueen />Mandap<ChessKing /><i/>
-      <svg className="skyline" viewBox="0 0 130 34" aria-hidden="true">
-        <path d="M0 32H130M6 31V22H17L20 11L23 22H35L39 8L43 22H51L55 17Q56 9 65 6Q74 9 75 17L79 22H87L91 8L95 22H107L110 11L113 22H124V31
-          M65 1V6M55 17H75M60 17Q60 10 65 6Q70 10 70 17M54 22H76M51 31V22M79 31V22M57 31V26L60 23L63 26V31M67 31V26L70 23L73 26V31
-          M17 22V31M23 22V31M35 22V31M43 22V31M87 22V31M95 22V31M107 22V31M113 22V31M6 25H51M79 25H124
-          M12 27V30M29 27V30M39 20V30M91 20V30M101 27V30M118 27V30"/>
-      </svg>
-    </div>
-    <div className="board-files" style={{ gridTemplateColumns: 'repeat(' + cols + ',1fr)' }}>
-      {pieces.slice(0, cols).map((Icon, i) => <span key={i}><Icon/>{file(i+1)}</span>)}
-    </div>
-    <div className="board-floor">
-      <span className="way entry">Entrance</span>
-      <div className="hall-map board" role="group" aria-label="Seating board, choose a table"
-        style={{ gridTemplateColumns: 'repeat(' + cols + ',1fr)', aspectRatio: cols + '/' + rows }}>
-        {tables.map(t => {
-          const at = square(t, tables)
-          const seated = seatedAt(guests, assignment, t.id)
-          const lit = highlighted.has(t.id)
-          const description = at + ' · Table ' + t.id + ', ' + seated.length + ' guests, ' +
-            (t.capacity - seated.length) + ' free seats' + (t.step_free ? ', step-free' : '')
-          return <button key={t.id} aria-pressed={selected === t.id} data-square={at}
-            title={description} aria-label={description + (lit ? relay ? ', photo relay' : ', filter match' : '')}
-            className={['hall-table', (t.row + t.col) % 2 ? 'light' : '', lit ? 'lit' : highlighted.size ? 'dim' : ''].join(' ')}
+/** Wide: stage on top with the dance floor in front of it, entrance left,
+ *  food right (the PRD sketch). Tall (phones): the same hall turned so it fits
+ *  360px without sideways scroll: entrance on top, food at the bottom, stage
+ *  and dance floor down the left. */
+function geometry(layout: Layout, tables: Table[]) {
+  const rows = Math.max(...tables.map(t => t.row)), cols = Math.max(...tables.map(t => t.col))
+  const dance = tables.filter(t => t.near_dance_floor).map(t => t.col)
+  const [first, last] = dance.length ? [Math.min(...dance), Math.max(...dance)] : [0, 0]
+  if (layout === 'wide') {
+    const width = 400 + (cols - 1) * STEP
+    const x = (col: number) => 200 + (col - 1) * STEP
+    const y = (row: number) => 220 + (row - 1) * ROW_STEP
+    const middle = (y(1) + y(rows)) / 2
+    return {
+      width,
+      height: y(rows) + 90,
+      center: (t: Table) => ({ x: x(t.col), y: y(t.row) }),
+      boxes: [
+        { x: width / 2 - 160, y: 16, w: 320, h: 44, label: ['Stage'] },
+        ...first ? [{ x: x(first) - 60, y: 72, w: x(last) - x(first) + 120, h: 62, label: ['Dance floor'], dance: true }] : [],
+        { x: 8, y: middle - 30, w: 114, h: 60, label: ['Entrance'] },
+        { x: width - 122, y: middle - 70, w: 114, h: 140, label: ['Food and', 'desserts'] },
+      ] as Box[],
+    }
+  }
+  const x = (row: number) => 212 + (row - 1) * STEP
+  const y = (col: number) => 150 + (col - 1) * STEP
+  const width = x(rows) + 90
+  return {
+    width,
+    height: y(cols) + 150,
+    center: (t: Table) => ({ x: x(t.row), y: y(t.col) }),
+    boxes: [
+      { x: 8, y: 90, w: 44, h: y(cols) - 30, label: ['Stage'] },
+      ...first ? [{ x: 64, y: y(first) - 60, w: 64, h: y(last) - y(first) + 120, label: ['Dance floor'], dance: true }] : [],
+      { x: 90, y: 12, w: width - 100, h: 44, label: ['Entrance'] },
+      { x: 90, y: y(cols) + 94, w: width - 100, h: 44, label: ['Food and desserts'] },
+    ] as Box[],
+  }
+}
+
+function useLayout(): Layout {
+  const query = '(min-width: 720px)'
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const on = () => setWide(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return wide ? 'wide' : 'tall'
+}
+
+export function HallMap({ tables, guests, assignment, selected, highlighted, moved, onSelect, relay }: MapProps) {
+  const layout = useLayout()
+  const geo = geometry(relay ? 'wide' : layout, tables)
+
+  return (
+    <svg
+      className={'hall-map ' + (relay ? 'wide' : layout)}
+      viewBox={`0 0 ${geo.width} ${geo.height}`}
+      role="group"
+      aria-label="Hall map. Choose a table to see its guests."
+    >
+      <defs>
+        <pattern id="parquet" width="20" height="20" patternUnits="userSpaceOnUse">
+          <rect width="20" height="20" fill="var(--blush)" />
+          <rect width="10" height="10" fill="var(--petal)" fillOpacity={0.35} />
+          <rect x="10" y="10" width="10" height="10" fill="var(--petal)" fillOpacity={0.35} />
+        </pattern>
+      </defs>
+      <rect x={1} y={1} width={geo.width - 2} height={geo.height - 2} rx={14}
+        fill="var(--white)" stroke="var(--line)" strokeWidth={2} />
+
+      {geo.boxes.map((b) => {
+        const vertical = b.h > b.w * 3
+        return (
+          <g key={b.label.join()} aria-hidden="true">
+            <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={10}
+              fill={b.dance ? 'url(#parquet)' : 'var(--blush)'} stroke="var(--line-strong)" strokeWidth={1}
+              strokeDasharray={b.dance ? '6 4' : undefined} />
+            <text
+              x={b.x + b.w / 2} y={b.y + b.h / 2}
+              textAnchor="middle" dominantBaseline="central"
+              className="hall-zone-label"
+              transform={vertical ? `rotate(-90 ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined}
+            >
+              {b.label.map((line, i) => (
+                <tspan key={line} x={b.x + b.w / 2}
+                  dy={i === 0 ? `${-(b.label.length - 1) * 0.6}em` : '1.2em'}>{line}</tspan>
+              ))}
+            </text>
+          </g>
+        )
+      })}
+
+      {tables.map((t) => {
+        const { x, y } = geo.center(t)
+        const seated = seatedAt(guests, assignment, t.id)
+        const isSel = selected === t.id
+        const isHi = highlighted.has(t.id)
+        return (
+          <g
+            key={t.id}
+            className="hall-table"
+            role="button"
+            tabIndex={0}
+            aria-pressed={isSel}
+            data-table={t.id}
+            aria-label={describeTable(t, seated) + (isHi ? relay ? '. Photo relay' : '. Highlighted' : '')}
             onClick={() => onSelect(t.id)}
-            onKeyDown={e => {
-              const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]
-              if (!step || (step === 1 && t.col === cols) || (step === -1 && t.col === 1)) return
-              e.preventDefault()
-              const next = e.currentTarget.parentElement?.children[t.id - 1 + step] as HTMLButtonElement | undefined
-              next?.focus()
-            }}>
-            {t.col === 1 && <span className="rank">{rows - t.row + 1}</span>}
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle className="tabletop" cx="50" cy="50" r="28"/>
-              <text x="50" y="51" dominantBaseline="central" textAnchor="middle">{at}</text>
-              {Array.from({ length: t.capacity }, (_, i) => {
-                const g = seated[i]
-                const angle = i * Math.PI * 2 / t.capacity
-                return <circle key={i} cx={50 + Math.sin(angle) * 39} cy={50 - Math.cos(angle) * 39}
-                  r={g ? 5.8 : 5} fill={seatColor(g, ages)} className={g ? 'occupied' : 'vacant'}
-                  opacity={lit && matches.size && !matches.has(g?.id) ? .24 : 1}>
-                  <title>{g?.name ?? 'Free seat'}</title>
-                </circle>
-              })}
-            </svg>
-          </button>
-        })}
-      </div>
-      <span className="way food">Buffet</span>
-    </div>
-  </div>
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onSelect(t.id)
+              }
+            }}
+          >
+            {/* generous hit area for fingers */}
+            <circle cx={x} cy={y} r={REACH} fill="transparent" />
+            {isHi && (
+              <circle cx={x} cy={y} r={REACH + 2} fill="none"
+                stroke="var(--sindoor)" strokeWidth={4} />
+            )}
+            <circle cx={x} cy={y} r={TABLE_R}
+              fill={isSel ? 'var(--blush)' : 'var(--white)'}
+              stroke={isSel ? 'var(--maroon)' : 'var(--line-strong)'}
+              strokeWidth={isSel ? 3 : 1.5} />
+            <text x={x} y={y} textAnchor="middle" dominantBaseline="central"
+              className="hall-table-number">{t.id}</text>
+            {Array.from({ length: t.capacity }, (_, i) => {
+              const a = -Math.PI / 2 + (i * 2 * Math.PI) / t.capacity
+              const g = seated[i]
+              return (
+                <Seat key={i} kind={g ? g.age_group : 'free'}
+                  cx={x + ORBIT * Math.cos(a)} cy={y + ORBIT * Math.sin(a)} r={SEAT_R}
+                  moved={!!g && !!moved?.has(g.id)} />
+              )
+            })}
+          </g>
+        )
+      })}
+    </svg>
+  )
 }

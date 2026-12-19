@@ -91,7 +91,7 @@ def check(page, url, api=None):
     page.locator(".route-row .icon").first.click()
     click("Mint")
     expect(page.locator(".seat-pass canvas")).to_have_attribute(
-        "aria-label", re.compile("Fictional wedding.*Kavin Raghavan & Lilla Fodor"))
+        "aria-label", re.compile(r"Aanya & Vihaan.*Table \d+"))
     with page.expect_download() as download:
         click("Save PNG")
     with TemporaryDirectory() as directory:
@@ -130,12 +130,12 @@ def check(page, url, api=None):
     click("Apply this plan")
     expect(button("Reload wedding")).to_be_visible()
     click("Reload wedding")
-    click("Seating board")
+    click("Seating map")
     click("Photo relay")
     click("Skip for now")
     click("Got the shot")
     page.reload()
-    click("Seating board")
+    click("Seating map")
     click("Photo relay")
     expect(page.locator(".relay-score")).to_have_text("1 of 40 photos")
     click("Undo")
@@ -144,7 +144,7 @@ def check(page, url, api=None):
     click("New round")
     expect(page.locator(".relay-score")).to_have_text("0 of 40 photos")
     click("Close relay")
-    expect(page.locator(".board .hall-table")).to_have_count(40)
+    expect(page.locator(".hall-map .hall-table")).to_have_count(40)
 
     click("Open menu")
     click("Import guests")

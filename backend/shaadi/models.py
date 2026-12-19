@@ -46,6 +46,12 @@ class Table:
     near_hot_counter: bool = False
     near_speakers: bool = False
     stroller_space: bool = False
+    near_dance_floor: bool = False
+
+    @property
+    def loud(self) -> bool:
+        """Next to the dance floor or its speakers: no place for elders or infants."""
+        return self.near_speakers or self.near_dance_floor
 
     def to_dict(self) -> dict:
         return asdict(self)

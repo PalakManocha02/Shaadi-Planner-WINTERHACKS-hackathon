@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole, RotateCcw, Ticket } from 'lucide-react'
-import { address, square } from '../seating'
 import { Avatar } from '../components/Avatar'
 import type { Guest, Table, WeddingView } from '../types'
 
@@ -41,10 +40,10 @@ function Routes({ wedding: w, items, before, held }: {
   const animated = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   return <svg viewBox="0 0 754 434" className="routes" role="img"
     aria-label={(before ? 'Previous' : 'Proposed') + ' seating by table. Guest changes listed below.'}>
-    <text x="377" y="17">MANDAP</text>
+    <text x="377" y="17">STAGE</text>
     <path d="M272 12H332M422 12H482" stroke="#535066"/>
     <text transform="translate(16 234) rotate(-90)">ENTRY</text>
-    <text transform="translate(738 234) rotate(90)">BUFFET</text>
+    <text transform="translate(738 234) rotate(90)">FOOD</text>
     {!before && paths.map(([d,c]) => <path key={d} d={d} fill="none" stroke={tone(c)}
       strokeWidth="2.5" opacity=".85" strokeDasharray="5 4" />)}
     {w.tables.map(t => {
@@ -56,7 +55,7 @@ function Routes({ wedding: w, items, before, held }: {
       return <g key={t.id} transform={'translate(' + x + ' ' + y + ')'}>
         <circle r="36" fill="#12121e" />
         <circle r="24" fill={hue} fillOpacity={change || pinned ? .24 : .1} stroke={hue} strokeOpacity=".7" />
-        <text className="route-id" y="5" style={{ fill: change ? hue : '#e4e1ee' }}>{square(t, w.tables)}</text>
+        <text className="route-id" y="5" style={{ fill: change ? hue : '#e4e1ee' }}>{t.id}</text>
         {Array.from({ length: t.capacity }, (_, i) => <circle key={i} cy="-31" r="3.5"
           transform={'rotate(' + (360 * i / t.capacity) + ')'} fill={i < n ? hue : '#292839'} />)}
         {pinned && <g transform="translate(21 -24)"><circle r="11" fill="#bfa7ff"/>
@@ -105,7 +104,7 @@ export function Ripple({ wedding: w, protect, pass }: {
             <button className="person" aria-pressed={focus === guest.id} title="Trace on the map"
               onClick={() => { setBefore(false); setFocus(focus === guest.id ? '' : guest.id) }}>
               <Avatar guest={guest} sample={w.sample}/><span>{guest.name}<small>{reason}</small></span>
-              <span className="trip">{from ? address(from, w.tables) : 'In'}<ArrowRight/>{to ? address(to, w.tables) : 'Out'}</span>
+              <span className="trip">{from ?? 'In'}<ArrowRight/>{to ?? 'Out'}</span>
             </button>
             {from && to && protect && <button className="icon" aria-label={'Keep ' + guest.name + ' at table ' + from}
               title="Protect this guest and try another seating" onClick={() => protect(guest.id)}><LockKeyhole/></button>}

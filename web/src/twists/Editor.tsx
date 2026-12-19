@@ -1,4 +1,4 @@
-import { address, GUEST_LIMIT, square } from '../seating'
+import { GUEST_LIMIT } from '../seating'
 import { LockKeyhole, Plus, Trash2, X } from 'lucide-react'
 import type { Guest, RuleType, WeddingView } from '../types'
 import { tagName } from '../people'
@@ -23,7 +23,7 @@ function Target({ label, value, families, choices, guests, wedding, onChange }: 
   const options = [
     ...[...groups.values()].map(list => ({ id: familyKey(list[0]), label: list[0] + ' family (' + list.length + ')' })),
     ...families ? [] : tags.map(t => ({ id: tagKey(t), label: 'Everyone tagged ' + tagName(t) + ' (' + tagged(guests, t).length + ')' })),
-    ...families ? [] : guests.map(g => ({ id: g.id, label: g.name + ' · ' + address(wedding.plan.assignment[g.id], wedding.tables) + ' · Table ' + wedding.plan.assignment[g.id] })),
+    ...families ? [] : guests.map(g => ({ id: g.id, label: g.name + ' · Table ' + wedding.plan.assignment[g.id] })),
   ]
   const ambiguous = choices && choices.length > 1 && !value
   return <select value={value} aria-label={label} className={ambiguous ? 'unresolved' : ''}
@@ -105,9 +105,9 @@ export function Holds({ held, guests, wedding, setHeld }: {
       <option value="" disabled>Choose a guest or table</option>
       <optgroup label="Entire table">{wedding.tables.map(t =>
         <option key={t.id} value={'table-' + t.id}
-          disabled={!guests.some(g => wedding.plan.assignment[g.id] === t.id && !held.includes(g.id))}>{square(t, wedding.tables)} · Table {t.id}</option>)}</optgroup>
+          disabled={!guests.some(g => wedding.plan.assignment[g.id] === t.id && !held.includes(g.id))}>Table {t.id}</option>)}</optgroup>
       <optgroup label="Guests">{guests.filter(g => !held.includes(g.id)).map(g =>
-        <option key={g.id} value={g.id}>{g.name} · {address(wedding.plan.assignment[g.id], wedding.tables)} · Table {wedding.plan.assignment[g.id]}</option>)}</optgroup>
+        <option key={g.id} value={g.id}>{g.name} · Table {wedding.plan.assignment[g.id]}</option>)}</optgroup>
     </select>
     <div className="held-names">{held.map(id => <button key={id} className="tag" onClick={() => setHeld(held.filter(g => g !== id))}>
       {guests.find(g => g.id === id)?.name} <X/></button>)}</div>

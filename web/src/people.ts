@@ -1,7 +1,7 @@
 import type { Guest } from './types'
 
 export const circles = ["Bride's family", "Groom's family", "Friends", "Family friends", "Colleagues"]
-const colors = ['#f39786', '#8ac8b7', '#efc16d', '#90bceb', '#b5a3e2', '#f57b76', '#a7d97c', '#74d4fb']
+const colors = ['#fa83b4', '#6ca8ff', '#ae8bff', '#50dec0', '#ffb665', '#f57b76', '#a7d97c', '#74d4fb']
 
 export function groupOf(g: Guest) {
   return g.group || (g.side === 'bride' ? circles[0] : g.side === 'groom' ? circles[1] : 'Other')
@@ -19,13 +19,7 @@ export function tagName(value: string) {
   return value === 'vip' ? 'VIP' : value.charAt(0).toUpperCase() + value.slice(1)
 }
 
-export const sampleTitle = 'Kavin Raghavan & Lilla Fodor'
-
-export function monogram(title: string) {
-  return title.split('&').slice(0, 2).map(name => name.trim().charAt(0)).join('').toUpperCase()
-}
-
-// Only fictional guest profiles use photos. The old couple tile stays unused.
+// The photo sheet belongs exclusively to invented sample profiles. Slot zero is the couple.
 const portraits: Record<string, number> = {
   'Riya Sharma': 1, 'Prem Khanna': 2, 'Nikhil Malhotra': 3, 'Kamla Sharma': 4,
   'Priya Malhotra': 5, 'Kabir Sethi': 6, 'Deepak Chopra': 7, 'Ananya Rao': 8,
