@@ -1,5 +1,5 @@
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3, Vector4 } from 'three'
-import { initials } from '../people'
+import { initials, monogram } from '../people'
 import type { Network, Point } from './layout'
 
 export interface Display {
@@ -178,21 +178,21 @@ export class GuestScene {
     ctx.shadowBlur = 0
     ring(ctx, x, y, r + 2, color, center ? 2.3 : 1.6)
     if (center) {
-      ring(ctx, x, y, r + 8, '#c2abff8c')
-      ring(ctx, x, y, r + 15, '#b699ff2e')
+      ring(ctx, x, y, r + 8, '#eac4808c')
+      ring(ctx, x, y, r + 15, '#efc9742e')
     }
     ctx.beginPath()
     ctx.arc(x, y, r - 0.6, 0, Math.PI * 2)
     ctx.clip()
     const size = this.atlas.naturalWidth / 4
-    if (index !== undefined && size && this.display.photos) {
+    if (!center && index !== undefined && size && this.display.photos) {
       ctx.drawImage(this.atlas, (index % 4) * size + 2, Math.floor(index / 4) * size + 2,
         size - 4, size - 4, x - r, y - r, r * 2, r * 2)
     } else {
-      ctx.fillStyle = center ? '#2c2247' : color + '34'
+      ctx.fillStyle = center ? '#1d3429' : color + '34'
       ctx.fillRect(x - r, y - r, r * 2, r * 2)
-      const font = center ? r * 0.8 : r * 0.7
-      this.caption(center ? '♥' : initials(name), x, y + font * 0.31, font, color)
+      const font = center ? r * 0.69 : r * 0.7
+      this.caption(center ? monogram(this.title) : initials(name), x, y + font * 0.31, font, color)
     }
     ctx.restore()
   }
@@ -310,7 +310,7 @@ export class GuestScene {
       ctx.drawImage(bead(node.color), p.x - r * 4.5, p.y - r * 4.5, 9 * r, 9 * r)
       if (i === focused) ring(ctx, p.x, p.y, r + 4, node.color, 1.5)
     }
-    const occupied = [[center.x, center.y, center.r + 46, center.r + 34]]
+    const occupied = [[center.x, center.y, center.r + 80, center.r + 55]]
     for (const i of faces) {
       const p = coords[i]
       ctx.globalAlpha = tracing ? 0.28 : focused >= 0 && !adjacent.has(i) ? 0.42 : 1
@@ -319,22 +319,23 @@ export class GuestScene {
       occupied.push([p.x, p.y, p.r + 3, p.r + 3])
     }
     ctx.globalAlpha = tracing ? .35 : 1
-    this.face(0, center, '#bb9aff')
+    this.face(0, center, '#edc27f')
     if (this.sample && display.photos) {
       const y = center.y + center.r + 1
       const r = Math.max(8, Math.min(12, base * 10.5))
-      ctx.fillStyle = '#be9cff'
+      ctx.fillStyle = '#efc974'
       ctx.beginPath()
       ctx.arc(center.x, y, r, 0, Math.PI * 2)
       ctx.fill()
-      ring(ctx, center.x, y, r, '#1c152c', 1.6)
-      ctx.fillStyle = '#261443'
+      ring(ctx, center.x, y, r, '#152820', 1.6)
+      ctx.fillStyle = '#17271f'
       ctx.font = `${r * 1.23}px sans-serif`
       ctx.textAlign = 'center'
       ctx.fillText('♥', center.x, y + r * 0.42)
     }
     const label = this.title.length > 26 ? this.title.slice(0, 25) + '…' : this.title
     this.caption(label, center.x, center.y + center.r + 34, tall ? 14 : 16)
+    if (this.sample) this.caption('Fictional wedding', center.x, center.y + center.r + 52, 12, '#efca8b')
     ctx.globalAlpha = 1
     if (tracing) this.trail.forEach((i, step) => {
       const p = coords[i]

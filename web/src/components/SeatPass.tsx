@@ -10,7 +10,7 @@ const themes = [
   { name: 'Mint', paper: '#c9f3e8', ink: '#0e3341', accent: '#116661', bloom: '#ffbe4a' },
 ]
 type Design = {
-  title: string; date: string; name: string; table: Table; tables: Table[]; version: number
+  sample: boolean; title: string; date: string; name: string; table: Table; tables: Table[]; version: number
 }
 
 function directions(t: Table) {
@@ -69,7 +69,7 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
     flower(270 + (i - 4) * 44, 58 + offset * 6, i === 4 ? 1 : .65 - offset * .06)
   }
   type(title, 112, 34, true)
-  type(date || 'W E D D I N G   D A Y', 147, 16, false, accent)
+  type(info.sample ? 'FICTIONAL WEDDING' + (date ? ' · ' + date : '') : date || 'W E D D I N G   D A Y', 147, 16, false, accent)
   type('R E S E R V E D   F O R', 197, 12)
   type(name, 233, 37, true)
   type(square(table, tables) + ' · Table ' + table.id, 305, 55, true, accent)
@@ -115,11 +115,11 @@ export function SeatPass({ wedding, guest, title, date, close }: {
   const [copied, setCopied] = useState(false)
   const [manual, setManual] = useState(false)
   const [ready, setReady] = useState(false)
-  const message = 'Hi ' + guest.name + '! Your seat for ' + title + (date ? ' on ' + date : '') +
+  const message = (wedding.sample ? 'Fictional wedding · ' : '') + 'Hi ' + guest.name + '! Your seat for ' + title + (date ? ' on ' + date : '') +
     ' is at ' + square(table, wedding.tables) + ' (Table ' + table.id + ')' + '. ' + directions(table) + '. See you there!'
   useEffect(() => {
     let mounted = true
-    const details = { title, date, name: guest.name, table, tables: wedding.tables, version: wedding.plan.version }
+    const details = { sample: wedding.sample, title, date, name: guest.name, table, tables: wedding.tables, version: wedding.plan.version }
     void Promise.allSettled([document.fonts.load('580 37px "Fraunces Variable"'), document.fonts.ready]).then(() => {
       if (!mounted) return
       draw(canvas.current!, details, theme)

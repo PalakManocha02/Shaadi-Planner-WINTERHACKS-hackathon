@@ -87,7 +87,8 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
   return <section ref={board} className="seating">
     <div className="board-heading">
       <div>
-        <h1>Grandmaster Hall</h1>
+        <div className="hall-edition">Grandmaster Hall{wedding.sample && ' · Fictional wedding'}</div>
+        <h1>{title}</h1>
         <div className="stats hall-counts">{count} guests seated <b>·</b> {tables.length} tables <b>·</b> {seats - count} free seats</div>
       </div>
       <div className="board-actions">
@@ -106,7 +107,7 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
     {swap.banner}
     <div className={'hall-grid' + (playing || table ? ' with-panel' : '')}>
       <div className="hall-main">
-        {printing && <h1>{title} · {date}</h1>}
+        {printing && <h1>{title}{date && ' · ' + date}{wedding.sample && <small>Fictional wedding · Grandmaster Hall</small>}</h1>}
         <Suspense fallback={<p>Opening hall…</p>}>
           <MapView tables={tables} guests={guests} assignment={plan.assignment} selected={playing || printing ? null : tableId}
             ages={ages} relay={playing} matches={matches} highlighted={highlighted}

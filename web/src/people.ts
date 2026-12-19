@@ -19,7 +19,13 @@ export function tagName(value: string) {
   return value === 'vip' ? 'VIP' : value.charAt(0).toUpperCase() + value.slice(1)
 }
 
-// The photo sheet belongs exclusively to invented sample profiles. Slot zero is the couple.
+export const sampleTitle = 'Gukesh & Kata Karácsonyi'
+
+export function monogram(title: string) {
+  return title.split('&').slice(0, 2).map(name => name.trim().charAt(0)).join('').toUpperCase()
+}
+
+// Only fictional guest profiles use photos. The old couple tile stays unused.
 const portraits: Record<string, number> = {
   'Riya Sharma': 1, 'Prem Khanna': 2, 'Nikhil Malhotra': 3, 'Kamla Sharma': 4,
   'Priya Malhotra': 5, 'Kabir Sethi': 6, 'Deepak Chopra': 7, 'Ananya Rao': 8,

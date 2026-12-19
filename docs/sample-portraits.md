@@ -2,8 +2,8 @@
 
 The built-in image generation tool produced one sheet of fictional portraits.
 The app reads the sheet locally from [people.webp](../web/public/people.webp).
-The image was encoded as WebP at quality 86. The first tile shows the couple.
-The sample profiles use the remaining tiles. Imported weddings use initials.
+The image was encoded as WebP at quality 86. The first tile is unused.
+The sample uses a monogram for the couple and the remaining tiles for fictional guest profiles. Imported weddings use initials.
 
 ## Generation prompt
 

@@ -11,8 +11,9 @@ into seating rules for the planner to review.
 Once the planner approves the rules, the solver updates the seating or explains
 why the changes won't fit.
 
-The app opens **Grandmaster Hall**, a full 400-guest wedding with fictional
-chess clubs from Chennai and Budapest. The graph, guest list, hall and
+The app opens **Grandmaster Hall**, a fictional wedding concept using the names
+**Gukesh & Kata Karácsonyi**. The 400 invented guests include chess clubs
+from Chennai and Budapest. No real wedding is implied. The graph, guest list, hall and
 **Plot twists** share the same guest profiles and seating plan. An offline
 phrasebook turns short English and Hinglish requests into editable suggestions.
 The seating solver runs locally. No model key is required.

@@ -76,6 +76,8 @@ def check(page, url):
     assert live() == choice
     page.locator(".route-row .icon").first.click()
     click("Mint")
+    expect(page.locator(".seat-pass canvas")).to_have_attribute(
+        "aria-label", re.compile("Fictional wedding.*Gukesh & Kata Karácsonyi"))
     with page.expect_download() as download:
         click("Save PNG")
     with TemporaryDirectory() as directory:

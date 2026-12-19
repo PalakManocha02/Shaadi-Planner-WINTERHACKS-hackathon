@@ -7,7 +7,7 @@ import { SeatPass } from '../components/SeatPass'
 import { SmallWorld } from '../graph/SmallWorld'
 import { paths, pickPair, type Pair } from '../graph/connections'
 import { square } from '../seating'
-import { circles, colorOf, groupOf, matches, tagName } from '../people'
+import { circles, colorOf, groupOf, matches, monogram, sampleTitle, tagName } from '../people'
 import type { WeddingView } from '../types'
 import { GuestForm, Profile } from './Profile'
 import { StartScreen } from './StartScreen'
@@ -27,10 +27,10 @@ type View = typeof tabs[number][0]
 type Modal = 'import' | 'settings' | 'edit' | 'new' | 'pass' | null
 
 function weddingInfo(w: WeddingView) {
-  const name = w.sample ? 'Aanya & Vihaan' : 'My wedding'
+  const name = w.sample ? sampleTitle : 'My wedding'
   return {
     name: localStorage.getItem('name:' + w.id) || name,
-    date: localStorage.getItem('date:' + w.id) ?? (w.sample ? '2027-02-14' : ''),
+    date: localStorage.getItem('date:' + w.id) ?? '',
   }
 }
 
@@ -171,8 +171,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           <button className="icon mobile" aria-label="Close menu" onClick={() => setMobileMenu(false)}><X /></button>
         </div>
         <button className="event" title="Switch or import a wedding" onClick={() => show('import')}>
-          <Avatar sample={wedding.sample} />
-          <span>{event.name}<small>{date}</small></span><ChevronsUpDown />
+          <span className="avatar seal">{monogram(event.name)}</span>
+          <span>{event.name}<small>{wedding.sample ? 'Fictional wedding' : date}</small></span><ChevronsUpDown />
         </button>
         <div className="filters">
           <details open>
@@ -246,7 +246,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         </div>}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
         {view === 'map' && <Seating key={wedding.plan.version} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
-          title={event.name} date={date} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
+          title={event.name} date={event.date ? date : ''} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           update={w => { onUpdate(w); setSession(0); setStart(undefined) }} />}
         {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
