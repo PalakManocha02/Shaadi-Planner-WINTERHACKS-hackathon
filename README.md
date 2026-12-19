@@ -11,24 +11,61 @@ into seating rules for the planner to review.
 Once the planner approves the rules, the solver updates the seating or explains
 why the changes won't fit.
 
-The local app opens a 140-guest sample wedding. The graph, guest list and hall
-share the same guest profiles, filters and seating plan. The API can also apply
-structured rules and explain clashes. Message interpretation, the approval
-screen and the change summary are still in progress.
+The local app opens a 140-guest sample wedding. The graph, guest list, hall and
+**Plot twists** share the same guest profiles and seating plan. An offline
+phrasebook turns short English and Hinglish requests into editable suggestions.
+The seating solver runs locally. No model key is required.
 
 > **Every guest in this repo is invented.** Please don't upload real guest data.
+
+## Try a last-minute change
+
+1. Open **Plot twists → Baraat remix → Preview changes**. Six guests cancel,
+   five arrive and two families need separate tables. The live plan stays put.
+2. Pick a name to trace their move. Use the lock beside a moving guest to
+   keep their current table for this change. Compare **Take A** and **Take B**,
+   then choose **Apply this plan** to save the exact seating on screen.
+3. Open a ticket beside a guest to download their seat pass. **Last change →
+   Undo change** restores the previous guest list, rules and tables until
+   another change or profile save supersedes it.
+
+Try **The last auto** to see what happens one seat over capacity. Or use
+**Custom twist** to add requests, protect a whole table or release a rule.
+Seat holds apply to a single change. Approved together, apart and location
+rules remain active until released under **House rules**.
+
+In **From the family chat**, try the opening example, “Seat Riya and Nani
+together.” or “Add 2 to Mehra. Dadi near the entrance.” Use a separate
+sentence for each request. Select the right person for ambiguous names.
+Correct or uncheck any unsupported lines before previewing. The phrasebook
+recognizes a limited set of patterns and sends no data to a model.
+
+The local API keeps up to 64 previews for 30 minutes. A competing edit
+invalidates older previews. Reload the wedding to start from the latest plan.
 
 ## Explore a wedding
 
 - **Graph view** opens in 3D. Drag to rotate, Shift-drag to pan and scroll or
   pinch to zoom. Choose 2D to pan without rotating. The graph also accepts
   arrow keys, plus, minus and Home. Use the sliders to hide labels or photos.
+- **Small world** traces the shortest path between two visible guests using
+  personal links, families and shared tags. Broad groups and common logistics
+  tags such as VIP are excluded. Enable tablemates to include shared tables.
+  Each hop shows its basis. Tags alone do not establish a friendship.
+  Try seating the endpoints together or apart directly from the graph.
 - **Guest list** sorts by name, group, family, age or table. Use Ctrl+K or
   Cmd+K in any view to find a guest by name, nickname, family, group or tag.
   Searching for **Nani** opens Kamla Sharma's profile.
 - **Seating map** opens in 3D on desktop and 2D on smaller screens. Drag the
   3D hall to rotate or tilt it. Choose a table to see guests and access details.
   Group and tag filters highlight matching tables while showing all occupied seats.
+- **Photo relay** on the map pairs occupied tables for group-photo prompts.
+  Each table hands off to the next. Progress stays in this browser while the
+  same tables are occupied. Use your own camera. The app stores no photos.
+- **Seat pass** on a profile creates a 1080 × 1400 PNG in three colorways.
+  The guest gets a table number, directions and a hall map. Notes, other
+  guests, seating rules and the editable wedding link stay off the pass.
+  Reissue passes to guests who move after a seating change.
 - **Add guest** or open a profile and choose **Edit guest**. Type a group
   name, add tags with Enter and search **Linked guests** to connect two people.
   Links work in both directions. Notes and links leave seating unchanged.
@@ -84,6 +121,7 @@ backend/shaadi/        solver and rules core (no AWS dependency)
   rules.py             rules as plain sentences; cancel and add
   wedding.py           plan versions, moves and reasons
   api.py               framework-free API handlers
+  messages.py          local English and Hinglish phrase matching
 backend/server.py      standalone local API with in-memory storage
 backend/dev.py         local API and web app launcher
 backend/tests/         solver, CSV and API tests from the PRD
@@ -145,6 +183,7 @@ whether the canvas keeps repainting after the drag ends.
 
 ```sh
 uv run --with playwright python scripts/check_workspace.py --url http://localhost:5173/
+uv run --with playwright python scripts/check_twists.py --url http://localhost:5173/
 ```
 
 ## Progress
@@ -152,8 +191,9 @@ uv run --with playwright python scripts/check_workspace.py --url http://localhos
 - [x] F1 Guest list upload
 - [x] F2 First seating plan
 - [x] F3 Visual hall map
-- [ ] F4 Message to rules (Bedrock agent)
-- [ ] F5 Rule approval
+- [x] F4 Local message to rules (limited phrasebook)
+- [ ] Optional Bedrock message agent
+- [x] F5 Rule approval
 - [x] F6 Re-seating with fewest moves (solver)
-- [ ] F7 Change summary (screen)
+- [x] F7 Change summary (screen)
 - [x] F8 Clash explanation (solver)
