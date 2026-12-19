@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Box, Camera, ImagePlus, Layers2, LoaderCircle, Sparkles, X } from 'lucide-react'
 import { ApiError, api } from '../api'
+import '../screens/hall.css'
 import { HallMap } from './HallMap'
 import type { HallDraft, HallSide, HallSpec, Table } from '../types'
 
@@ -44,11 +45,12 @@ export function HallSetup({ hall, onChange, disabled }: {
 
   useEffect(() => {
     if (!hall) return
+    let active = true
     const timer = setTimeout(() => {
-      api.previewHall(hall).then(p => { setPreview(p); setPreviewError('') })
-        .catch(e => setPreviewError(e instanceof ApiError ? e.message : 'The preview could not load.'))
+      api.previewHall(hall).then(p => { if (active) { setPreview(p); setPreviewError('') } })
+        .catch(e => { if (active) setPreviewError(e instanceof ApiError ? e.message : 'The preview could not load.') })
     }, 250)
-    return () => clearTimeout(timer)
+    return () => { active = false; clearTimeout(timer) }
   }, [hall])
 
   async function addPhotos(files: FileList | null) {
@@ -149,10 +151,10 @@ export function HallSetup({ hall, onChange, disabled }: {
               <button type="button" aria-pressed={!spatial} onClick={() => setSpatial(false)}><Layers2 />2D</button>
             </div>
           </div>
-          {preview && !previewError && <div className="seating">
+          {preview && !previewError && <div className="hall-sample">
             <Suspense fallback={<p>Opening hall…</p>}>
               <MapView tables={preview.tables} guests={[]} assignment={{}} selected={null}
-                highlighted={new Set()} onSelect={() => {}} />
+                highlighted={new Set()} matches={new Set()} ages={false} onSelect={() => {}} />
             </Suspense>
           </div>}
         </div>

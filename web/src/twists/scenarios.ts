@@ -1,4 +1,4 @@
-import { GUEST_LIMIT } from '../seating'
+import { capacity, GUEST_LIMIT } from '../seating'
 import type { Guest, NotHandled, Request, Rule, RuleType, Suggestion, WeddingView } from '../types'
 
 export type Draft = {
@@ -76,7 +76,7 @@ export function stories(w: WeddingView, guests: Guest[]): Scenario[] {
   const families = new Set(guests.map(g => g.family))
   const sample = w.sample && ['Gupta', 'Mehra', 'Verma', 'Sharma'].every(f => families.has(f))
   const family = sample ? 'Mehra' : guests[0].family
-  const late = draft('add', familyKey(family), '', Math.min(GUEST_LIMIT, 1 + w.tables.reduce((n, t) => n + t.capacity, 0) - guests.length))
+  const late = draft('add', familyKey(family), '', Math.min(GUEST_LIMIT, 1 + capacity(w.tables) - guests.length))
   const friends = guests.flatMap(g => guests.filter(o => a[g.id] !== a[o.id] &&
     (g.links.includes(o.id) || (g.tags.includes('college') && o.tags.includes('college'))))
     .map(o => [g, o]))

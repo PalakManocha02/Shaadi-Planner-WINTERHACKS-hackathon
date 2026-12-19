@@ -67,11 +67,18 @@ previous plan.
 
 ### A hall map anyone can read
 
+<img src="docs/readme/seating-plan.jpg" alt="Light mode with 40 numbered tables, the mandap and the guest list for Table 1" width="100%">
+
+The **Seating plan** opens first. Use the sidebar to switch views or choose
+**Light** or **Dark**. The top bar lets you search, filter by group or tag,
+and add a guest. [Download the sample seating plan](docs/seating-plan.pdf)
+for the map and a printable table directory.
+
 <img src="docs/readme/seating-3d.jpg" alt="3D seating map: 40 tables with the stage, dance floor, entrance and food; seats coloured by guest group" width="100%">
 
 - **Stage, dance floor, entrance and food** are all on the map. Elders and infants are seated away from the dance floor speakers.
-- Switch between **Groups** and **Ages** colouring, and between **3D** and **2D**.
-- Choose a table to list its guests, search with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>, swap two seats, or **Print** the hall with a guest directory.
+- Switch between **Groups** and **Age groups** colouring, and between **3D** and **2D**. A white dot marks an elder, a dark centre marks a child and a smaller seat marks an infant.
+- Choose a table to list its guests, search with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>, swap two seats, or **Print plan** for a copy of the hall and guest directory.
 
 ### Your hall, drafted from photos
 
@@ -93,7 +100,7 @@ seats guests in the hall you described. Photos are read once and never stored.
 </tr>
 </table>
 
-- **Graph view:** 400 guests and their links in 3D. **Small world** traces how any two guests are connected.
+- **Guest graph:** 400 guests and their links in 3D. **Small world** traces how any two guests are connected.
 - **Guest list:** sort by name, group, family, age or table. Searching **Nani** finds Kamla Sharma.
 - **Seat pass:** a 1080 × 1400 PNG for each guest with their table number, directions and a hall map.
 - **Photo relay:** pairs tables for group-photo prompts at the reception.
@@ -123,7 +130,7 @@ screen says so.
 
 | Never broken | Preferences, strongest first |
 |---|---|
-| One seat per guest, at most 10 per table | 1. Move the fewest existing guests |
+| One seat per guest, up to the table capacity | 1. Move the fewest existing guests |
 | Mobility needs get a step-free table | 2. Keep each family at one table |
 | Every rule the planner approved | 3. Elders near the entrance, away from the speakers |
 | | 4. Infants away from the speakers, with stroller space |
@@ -151,7 +158,7 @@ guarantee.
 
 | Part | Service | Job |
 |---|---|---|
-| 🖥️ Web app | React 19 + Vite on **AWS Amplify** | Workspace, hall maps (SVG and Three.js), graph |
+| 🖥️ Web app | React 19 + Vite on **AWS Amplify** | Workspace, hall maps (CSS and Three.js), graph |
 | 🔌 API | **API Gateway** + **Lambda** (container) | Checks input, saves results, 10 requests/s limit |
 | 🧠 Agents | **Strands Agents** + **Amazon Nova Lite** on **Bedrock** | Reads messages and hall photos; never picks a table |
 | 🧮 Solver | **OR-Tools CP-SAT** in the Lambda image | Builds plans, finds clashes |

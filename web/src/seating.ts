@@ -1,6 +1,21 @@
+import { colorOf, groupOf } from './people'
 import type { AgeGroup, Guest, Table } from './types'
 
 export const GUEST_LIMIT = 400
+export const ageColors = { adult: '#67c4ab', elder: '#edaa49', infant: '#ee89ae', child: '#79aef4', free: '#998e94' }
+
+export function seatColor(guest: Guest | undefined, ages: boolean) {
+  return !guest ? ageColors.free : ages ? ageColors[guest.age_group] : colorOf(groupOf(guest))
+}
+
+export function capacity(tables: Table[]) {
+  return tables.reduce((sum, t) => sum + t.capacity, 0)
+}
+
+export function freeSeats(tables: Table[], seated: number) {
+  const free = capacity(tables) - seated
+  return free + (free === 1 ? ' free seat' : ' free seats')
+}
 
 export type SeatKind = AgeGroup | 'free'
 
@@ -29,7 +44,8 @@ export function describeTable(t: Table, seated: Guest[]) {
     .filter((k) => n(k) > 0)
     .map((k) => `${n(k)} ${SEAT_WORDS[k].toLowerCase()}${n(k) > 1 ? (k === 'child' ? 'ren' : 's') : ''}`)
   const free = t.capacity - seated.length
-  return `Table ${t.id}: ${parts.join(', ') || 'no guests'}, ${free} free seat${free === 1 ? '' : 's'}` +
+  return `Table ${t.id}, ${parts.join(', ') || 'no guests'}, ${free} free seat${free === 1 ? '' : 's'}` +
+    (t.step_free ? ', step-free' : '') +
     (t.near_dance_floor ? ', next to the dance floor' : '')
 }
 

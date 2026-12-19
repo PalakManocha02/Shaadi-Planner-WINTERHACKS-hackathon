@@ -33,6 +33,7 @@ function span(pointers: Map<number, Location>) {
 
 interface GraphProps {
   guests: Guest[]
+  dark: boolean
   sample: boolean
   title: string
   selected?: string
@@ -43,7 +44,7 @@ interface GraphProps {
   trace: () => void
 }
 
-export function Graph({ guests, sample, title, selected, onOpen, expanded, onExpand, trail, trace }: GraphProps) {
+export function Graph({ dark, guests, sample, title, selected, onOpen, expanded, onExpand, trail, trace }: GraphProps) {
   const network = useMemo(() => buildNetwork(guests, sample), [guests, sample])
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<GuestScene | null>(null)
@@ -82,11 +83,12 @@ export function Graph({ guests, sample, title, selected, onOpen, expanded, onExp
       view.reset()
       setZoom(100)
     }
+    view.dark = dark
     view.title = title
     view.display = display
     view.trail = trail?.map(hop => network.points.findIndex(p => p.guest.id === hop.guest.id)) ?? []
     view.select(selected)
-  }, [network, display, title, selected, trail])
+  }, [network, display, title, selected, trail, dark])
 
   useEffect(() => {
     if (!options) return
@@ -170,7 +172,7 @@ export function Graph({ guests, sample, title, selected, onOpen, expanded, onExp
         }} />
       <div className="view-heading">
         <div>
-          <h1>Guest network</h1>
+          <h1>Guest graph</h1>
           <div className="stats">{network.points.length} {network.points.length === 1 ? 'guest' : 'guests'} <b>·</b> {network.edges.length} connections</div>
         </div>
         <div className="graph-tools">

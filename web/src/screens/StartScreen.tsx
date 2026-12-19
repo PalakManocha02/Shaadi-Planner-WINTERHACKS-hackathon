@@ -1,3 +1,4 @@
+import { sampleTitle } from '../people'
 import { useRef, useState } from 'react'
 import { GUEST_LIMIT } from '../seating'
 import { ApiError, api, type ApiErrorBody } from '../api'
@@ -41,7 +42,7 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
       <HallSetup hall={hall} onChange={setHall} disabled={!!busy} />
       <div className="start-grid">
         <section className="card stack" aria-labelledby="sample-title">
-          <h3 id="sample-title">Sample wedding</h3>
+          <h3 id="sample-title">{sampleTitle}</h3>
           <p>Explore a fresh copy of the {GUEST_LIMIT}-guest wedding.</p>
           <div>
             <button type="button" className="quiet" disabled={busy !== null}

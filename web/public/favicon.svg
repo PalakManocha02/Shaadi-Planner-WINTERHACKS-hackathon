@@ -1,11 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
-  <path fill="#a088ff" d="m18 33-16-17V8l8-5 8 4 8-4 8 5v8z"/>
-  <path fill="#d3c1ff" d="M2 8 10 3 8 14Z"/>
-  <path fill="#9972ff" d="m2 8 6 6 10 19L2 16Z"/>
-  <path fill="#bb9aff" d="m8 14 10-7-8-4Z"/>
-  <path fill="#7650ef" d="M8 14 18 7v26Z"/>
-  <path fill="#ede3ff" d="m18 7 8-4 3 10Z"/>
-  <path fill="#c3a4fc" d="m18 7 11 6-11 20Z"/>
-  <path fill="#9467ff" d="m29 13-3-10 8 5Z"/>
-  <path fill="#6640da" d="m29 13 5-5v8L18 33Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <radialGradient id="pink" cx=".35" cy=".24" r=".8">
+    <stop stop-color="#ffb6aa"/><stop offset=".46" stop-color="#fa777d"/><stop offset="1" stop-color="#ce3f5d"/>
+  </radialGradient>
+  <radialGradient id="gold" cx=".3" cy=".25" r=".8">
+    <stop stop-color="#fff3b7"/><stop offset="1" stop-color="#ffa444"/>
+  </radialGradient>
+  <path fill="url(#pink)" d="M24 44C20 44 2 29 2 17 2 3 17 1 24 11 31 1 46 3 46 17 46 29 28 44 24 44"/>
+  <path d="M8 16Q9 10 15 10" fill="none" stroke="#ffe3d7" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(36 32)" fill="url(#gold)">
+    <circle r="5" cy="-6"/><circle r="5" cx="6" cy="-2"/><circle r="5" cx="4" cy="5"/>
+    <circle r="5" cx="-4" cy="5"/><circle r="5" cx="-6" cy="-2"/><circle r="4" fill="#fffae2"/>
+  </g>
 </svg>

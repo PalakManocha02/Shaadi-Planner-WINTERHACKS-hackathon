@@ -34,7 +34,7 @@ export function PhotoRelay({ relay, close }: { relay: ReturnType<typeof usePhoto
       <div className="film" key={done.length + '-' + pair[0]}>
         {finished ? <><PartyPopper/><h2>That’s a wrap!</h2><p>Every occupied table took a turn.</p></> :
           <><small>TABLES</small>
-            <div className="relay-pair">{pair[0]}<ArrowRight/>{pair[1]}</div>
+            <div className="relay-pair"><span>{pair[0]}</span><ArrowRight aria-label="to"/><span>{pair[1]}</span></div>
             <h2>{challenge[0]}</h2><p>{challenge[1]}</p></>}
       </div>
       <div className="relay-score">{done.length} of {total} photos</div>

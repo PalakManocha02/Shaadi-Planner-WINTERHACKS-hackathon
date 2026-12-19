@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Clapperboard, Dice5, History, LoaderCircle,
   MessageCircle, Plus, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
+import { capacity } from '../seating'
 import { api, ApiError } from '../api'
 import type { Guest, MessageReading, Preview, WeddingView } from '../types'
 import { Holds, RulesEditor } from './Editor'
@@ -157,7 +158,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
             </div>
             <div className="house">
               <h2><ShieldCheck/>House rules</h2>
-              <p>Plan {w.plan.version} · {guests.length} seated · {w.tables.length * 10 - guests.length} seats left</p>
+              <p>Plan {w.plan.version} · {guests.length} seated · {capacity(w.tables) - guests.length} seats left</p>
               {live.length ? <><ul>{live.map(r => <li key={r.id}>{describe(r, w.guests)}</li>)}</ul>
                 <button onClick={() => open({ title: 'House rules', caption: 'Uncheck any rules you want to release.', rules: [] })}>
                   Manage rules<ArrowRight/></button></> :

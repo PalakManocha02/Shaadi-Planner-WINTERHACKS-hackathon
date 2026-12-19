@@ -1,70 +1,44 @@
-import { ArrowLeftRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Accessibility, ArrowLeftRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { Guest, Table } from '../types'
-import { SEAT_WORDS } from '../seating'
+import { seatColor, SEAT_WORDS } from '../seating'
+import { groupOf } from '../people'
+import { Avatar } from './Avatar'
 
-function features(t: Table): string[] {
-  const f: string[] = []
-  if (t.step_free) f.push('Step-free')
-  if (t.near_entrance) f.push('Near the entrance')
-  if (t.near_food) f.push('Near food')
-  if (t.near_hot_counter) f.push('Near the hot counter')
-  if (t.near_dance_floor) f.push('Next to the dance floor')
-  else if (t.near_speakers) f.push('Near the speakers')
-  if (t.stroller_space) f.push('Stroller space')
-  return f
-}
-
-export function TableDetails({ table, tables, seated, highlightIds, select, onOpen, swap, source }: {
-  table: Table
-  tables: Table[]
-  seated: Guest[]
-  highlightIds: Set<string>
-  select: (id: number | null) => void
-  onOpen: (id: string) => void
-  swap: (g: Guest) => void
-  source?: Guest
+export function TableDetails({ table, tables, seated, matches, sample, ages, select, open, swap, source }: {
+  table: Table; tables: Table[]; seated: Guest[]; matches: Set<string>; sample: boolean; ages: boolean
+  select: (id: number | null) => void; open: (id: string) => void
+  swap: (g: Guest) => void; source?: Guest
 }) {
-  const free = table.capacity - seated.length
+  const features = [table.step_free && 'Step-free', table.near_entrance && 'Entrance', table.near_food && 'Buffet',
+    table.near_hot_counter && 'Hot counter', table.near_dance_floor && 'Next to the dance floor',
+    table.near_speakers && 'Speakers', table.stroller_space && 'Stroller space']
+    .filter(Boolean)
   const same = seated.some(g => g.id === source?.id)
-  return (
-    <section className="card table-details" aria-labelledby="table-details-title">
-      <div className="table-details-head">
-        <h2 id="table-details-title" className="heading-md">Table {table.id}</h2>
-        <button className="icon" aria-label="Previous table"
-          onClick={() => select(table.id === 1 ? tables.length : table.id - 1)}><ChevronLeft /></button>
-        <button className="icon" aria-label="Next table" onClick={() => select(table.id % tables.length + 1)}><ChevronRight /></button>
-        <button className="icon" aria-label="Close table details" onClick={() => select(null)}><X /></button>
-      </div>
-      {features(table).length > 0 && (
-        <p className="table-features">
-          {features(table).map((f) => <span key={f} className="tag">{f}</span>)}
-        </p>
-      )}
-      <p className="muted small">
-        {seated.length} guest{seated.length === 1 ? '' : 's'} · {free} free seat{free === 1 ? '' : 's'}
-      </p>
-      {seated.length > 0 ? (
-        <ul className="guest-list">
-          {seated.map((g) => (
-            <li key={g.id} className={highlightIds.has(g.id) || g.id === source?.id ? 'is-match' : undefined}>
-              <button onClick={() => onOpen(g.id)}>
-                <span className="guest-name">
-                  {g.name}{g.known_as && <span className="muted"> ({g.known_as})</span>}
-                </span>
-                <span className="guest-meta">
-                  {g.family} family · {SEAT_WORDS[g.age_group]}
-                  {g.mobility_need && ' · Needs step-free access'}
-                </span>
-              </button>
-              <button className="icon swap" aria-label={'Swap ' + g.name} disabled={same}
-                title={source ? 'Swap with ' + g.name : 'Swap ' + g.name + ' with another guest'}
-                onClick={() => swap(g)}><ArrowLeftRight /></button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>Nobody is seated here yet.</p>
-      )}
-    </section>
-  )
+  return <section className="table-details" aria-labelledby="table-details-title">
+    <div className="inspector-controls">
+      <h2 id="table-details-title">Table {table.id}</h2>
+      <button className="icon" aria-label="Previous table" onClick={() => select(table.id === 1 ? tables.length : table.id - 1)}><ChevronLeft/></button>
+      <button className="icon" aria-label="Next table" onClick={() => select(table.id % tables.length + 1)}><ChevronRight/></button>
+      <button className="icon" aria-label="Close table details" onClick={() => select(null)}><X/></button>
+    </div>
+    <p className="table-id">{seated.length} of {table.capacity} seats filled</p>
+    {!!features.length && <div className="table-features">
+      {features.map(f => <span key={String(f)}>{f === 'Step-free' && <Accessibility/>}{f}</span>)}
+    </div>}
+    <div className="guest-label">Guests <span>{seated.length}</span></div>
+    <ul className="guest-list" key={table.id}>
+      {seated.map(g => <li key={g.id} className={matches.has(g.id) || g.id === source?.id ? 'is-match' : ''}>
+        <button className="person" onClick={() => open(g.id)}>
+          <Avatar guest={g} sample={sample}/>
+          <span>{g.name}<small><i className="dot" style={{background: seatColor(g, ages)}}/>
+            {ages ? SEAT_WORDS[g.age_group] : groupOf(g)}{g.known_as && <span className="nickname"> · {g.known_as}</span>}</small></span>
+          {g.mobility_need && <Accessibility aria-label="Step-free required" />}
+        </button>
+        <button className="icon swap" aria-label={'Swap ' + g.name} disabled={same}
+          title={source ? 'Swap with ' + g.name : 'Swap ' + g.name + ' with another guest'}
+          onClick={() => swap(g)}><ArrowLeftRight/></button>
+      </li>)}
+    </ul>
+    {!seated.length && <p>No guests seated here.</p>}
+  </section>
 }
