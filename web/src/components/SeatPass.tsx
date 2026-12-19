@@ -14,7 +14,7 @@ type Design = {
 }
 
 function directions(t: Table) {
-  return 'Row ' + t.row + ' from the mandap · Table ' + t.col + ' from the left'
+  return 'Row ' + t.row + ' from the mandap · Column ' + t.col + ' from the left'
 }
 
 // The same drawing is used on screen and in the PNG. Only public wayfinding

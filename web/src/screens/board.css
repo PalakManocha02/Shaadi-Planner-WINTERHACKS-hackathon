@@ -60,10 +60,10 @@ dialog input:not([type=checkbox]), dialog select, dialog textarea, .table-link, 
   color: var(--brass); margin: 1px 0 9px; justify-content: center;
 }
 .mandap svg { width: 22px; height: 22px; stroke-width: 1.55 }
-.mandap::before,.mandap::after {
-  content: ''; flex: 1; height: 1px; background: linear-gradient(to right, transparent, #b79e61); max-width: 27%;
-}
-.mandap::after { transform: rotate(180deg) }
+.mandap i { flex: 1; height: 1px; background: linear-gradient(to right, transparent, #b79e61) }
+.mandap i:last-of-type { transform: rotate(180deg) }
+.mandap .skyline { width: 19%; height: 28px; stroke: #d8bd82; stroke-width: 1.15; fill: none }
+@container (max-width: 480px) { .mandap .skyline { display: none } }
 .board-files { display: grid; height: 27px; color: #d9c9a8; font-size: 12px; font-weight: 600 }
 .board-files span { justify-content: center; gap: 4px }
 .board-files svg { height: 15px; width: 15px; color: #baaa88; stroke-width: 1.7 }

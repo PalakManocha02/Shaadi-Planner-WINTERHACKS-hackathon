@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Box, Camera, ChevronRight, Layers2, Maximize, Minimize, Printer, X } from 'lucide-react'
 import { PhotoRelay, CHALLENGES } from '../components/PhotoRelay'
 import { usePhotoRelay } from '../components/usePhotoRelay'
@@ -73,12 +73,18 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
   const groups = [...new Set(guests.filter(g => g.status === 'coming').map(groupOf))]
   const key = ages ? Object.entries(ageColors).map(([age, color]) =>
     [SEAT_WORDS[age as keyof typeof ageColors], color]) : groups.map(group => [group, colorOf(group)])
-  function printPlan() {
-    flushSync(() => setPrinting(true))
-    window.print()
-    setPrinting(false)
-  }
-  return <section className="seating">
+  const board = useRef<HTMLElement>(null)
+  useEffect(() => {
+    function prepare() { flushSync(() => setPrinting(true)) }
+    function reset() { setPrinting(false) }
+    window.addEventListener('beforeprint', prepare)
+    window.addEventListener('afterprint', reset)
+    return () => {
+      window.removeEventListener('beforeprint', prepare)
+      window.removeEventListener('afterprint', reset)
+    }
+  }, [])
+  return <section ref={board} className="seating">
     <div className="board-heading">
       <div>
         <h1>Grandmaster Hall</h1>
@@ -88,7 +94,7 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
         {swap.undo}
         {relay.available && !swap.source && <button className="relay-launch quiet" aria-pressed={playing}
           onClick={() => { relay.begin(); setPlaying(!playing) }}><Camera/>Photo relay</button>}
-        <button className="quiet" onClick={printPlan} aria-label="Print seating plan" title="Print board and table lists"><Printer/><span>Print plan</span></button>
+        <button className="quiet" onClick={() => window.print()} aria-label="Print seating plan" title="Print board and table lists"><Printer/><span>Print plan</span></button>
         <div className="segment">
           <button aria-pressed={!spatial} onClick={() => setSpatial(false)}><Layers2 />2D</button>
           <button aria-pressed={spatial} onClick={() => setSpatial(true)}><Box />3D</button>
@@ -115,9 +121,12 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
           {!ages && count < seats && <span><i className="dot vacant"/>Free seat</span>}
         </div>
       </div>
-      {playing && <PhotoRelay relay={relay} close={() => setPlaying(false)}/>}
+      {playing && <PhotoRelay tables={tables} relay={relay} close={() => setPlaying(false)}/>}
       {!playing && table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
-        matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} swap={swap.pick} source={swap.source}/>}
+        matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} swap={guest => {
+          board.current?.scrollTo(0, 0)
+          swap.pick(guest)
+        }} source={swap.source}/>}
     </div>
     {printing && <div className="directory">{tables.map(t => <section key={t.id}>
       <h2>{square(t, tables)} · Table {t.id}</h2>

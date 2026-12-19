@@ -115,10 +115,10 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
 
   function filter(nextGroup = '', nextTag = '') {
     setPair(undefined)
-    if (view === 'twists' && (nextGroup || nextTag)) setView('graph')
+    if (view === 'twists' && (nextGroup || nextTag)) setView('map')
     setGroup(nextGroup)
     setTag(nextTag)
-    if (view === 'map') {
+    if (view === 'map' || view === 'twists') {
       const first = guests.find(g => (!nextGroup || groupOf(g) === nextGroup) && (!nextTag || g.tags.includes(nextTag)))
       setTable(first ? wedding.plan.assignment[first.id] : null)
     }

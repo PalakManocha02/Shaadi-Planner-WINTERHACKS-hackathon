@@ -1,3 +1,5 @@
+import { address } from '../seating'
+import type { Table } from '../types'
 import type { usePhotoRelay } from './usePhotoRelay'
 import { ArrowRight, Camera, Check, PartyPopper, RotateCcw, Shuffle, Undo2, X } from 'lucide-react'
 
@@ -21,7 +23,7 @@ const prompts = [
 
 export const CHALLENGES = prompts.length
 
-export function PhotoRelay({ relay, close }: { relay: ReturnType<typeof usePhotoRelay>; close: () => void }) {
+export function PhotoRelay({ relay, close, tables }: { tables: Table[]; relay: ReturnType<typeof usePhotoRelay>; close: () => void }) {
   const { done, total, finished, pair } = relay
   const challenge = prompts[relay.index]
   return <section className="photo-relay" aria-label="Photo relay">
@@ -33,8 +35,8 @@ export function PhotoRelay({ relay, close }: { relay: ReturnType<typeof usePhoto
     <div aria-live="polite">
       <div className="film" key={done.length + '-' + pair[0]}>
         {finished ? <><PartyPopper/><h2>That’s a wrap!</h2><p>Every occupied table took a turn.</p></> :
-          <><small>TABLES</small>
-            <div className="relay-pair">{pair[0]}<ArrowRight/>{pair[1]}</div>
+          <><small>TABLES {pair[0]} &amp; {pair[1]}</small>
+            <div className="relay-pair">{address(pair[0], tables)}<ArrowRight/>{address(pair[1], tables)}</div>
             <h2>{challenge[0]}</h2><p>{challenge[1]}</p></>}
       </div>
       <div className="relay-score">{done.length} of {total} photos</div>
