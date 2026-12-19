@@ -1,8 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 44">
-  <g fill="#efc680">
-    <path d="M5 36c2-9 13-10 14-20l-9 8-6-2v-5L14 6l-1-5 7 4C36 6 37 24 34 36H5Z"/>
-    <path d="M5 38h29l3 4H2ZM32 1l1.6 4L38 7l-4.4 1.5L32 13l-1.5-4.5L26 7l4.5-2Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <radialGradient id="pink" cx=".35" cy=".24" r=".8">
+    <stop stop-color="#ffb6aa"/><stop offset=".46" stop-color="#fa777d"/><stop offset="1" stop-color="#ce3f5d"/>
+  </radialGradient>
+  <radialGradient id="gold" cx=".3" cy=".25" r=".8">
+    <stop stop-color="#fff3b7"/><stop offset="1" stop-color="#ffa444"/>
+  </radialGradient>
+  <path fill="url(#pink)" d="M24 44C20 44 2 29 2 17 2 3 17 1 24 11 31 1 46 3 46 17 46 29 28 44 24 44"/>
+  <path d="M8 16Q9 10 15 10" fill="none" stroke="#ffe3d7" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(36 32)" fill="url(#gold)">
+    <circle r="5" cy="-6"/><circle r="5" cx="6" cy="-2"/><circle r="5" cx="4" cy="5"/>
+    <circle r="5" cx="-4" cy="5"/><circle r="5" cx="-6" cy="-2"/><circle r="4" fill="#fffae2"/>
   </g>
-  <path fill="#19241d" d="M20 8c8 6 4 15-5 22 15-6 17-20 5-22Z"/>
-  <circle cx="13" cy="13" r="1.65" fill="#19241d"/>
 </svg>

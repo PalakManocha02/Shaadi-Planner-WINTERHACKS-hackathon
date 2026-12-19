@@ -40,7 +40,7 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
       <div className="start-grid">
         <section className="card stack" aria-labelledby="sample-title">
           <h3 id="sample-title">{sampleTitle}</h3>
-          <p>Explore a fictional wedding for {GUEST_LIMIT} guests in Grandmaster Hall.</p>
+          <p>Explore a fictional wedding for {GUEST_LIMIT} guests.</p>
           <div>
             <button type="button" className="quiet" disabled={busy !== null}
               onClick={() => run('sample', api.openSample)}>
