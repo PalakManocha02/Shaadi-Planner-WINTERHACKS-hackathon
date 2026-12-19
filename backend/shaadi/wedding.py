@@ -38,10 +38,13 @@ class Plan:
     optimal: bool = True
     scores: dict[str, int] = field(default_factory=dict)
     seconds: float = 0.0
+    minimum_moves: bool = False
 
     @property
     def label(self) -> str:
-        return "Best seating" if self.optimal else "Best seating found in the time allowed"
+        if self.optimal:
+            return "Best seating"
+        return "Minimum moves" if self.minimum_moves else "Suggested seating"
 
 
 class StalePlan(Exception):
@@ -76,7 +79,7 @@ class Wedding:
         if not result.ok:
             raise NoPlan(result.clash)  # type: ignore[arg-type]
         w.plans.append(Plan(1, result.assignment, optimal=result.optimal,  # type: ignore[arg-type]
-                            scores=result.scores, seconds=result.seconds))
+                            scores=result.scores, seconds=result.seconds, minimum_moves=result.minimum_moves))
         return w
 
     @classmethod
@@ -89,7 +92,7 @@ class Wedding:
         w = cls(new_wedding_id(), guests, preset_hall(), sample=True)
         assignment = sample_plan()
         assert set(assignment) == {g.id for g in guests}, "sample plan is out of date"
-        w.plans.append(Plan(1, assignment))
+        w.plans.append(Plan(1, assignment, optimal=False))
         return w
 
     @property
@@ -126,7 +129,7 @@ class Wedding:
             plan = Plan(base_version + 1, result.assignment,
                         moves=self._moves(guests, before, result.assignment, [], added),
                         added=added, optimal=result.optimal, scores=result.scores,
-                        seconds=result.seconds)
+                        seconds=result.seconds, minimum_moves=result.minimum_moves)
 
         for other in guests:
             if other.id in guest.links and guest.id not in other.links:
@@ -174,7 +177,7 @@ class Wedding:
         plan = Plan(self.plan.version + 1, result.assignment, moves,  # type: ignore[arg-type]
                     rules_applied=[r.id for r in new_rules], cancelled=cancelled, added=added,
                     released=list(release), protected=list(protected),
-                    optimal=result.optimal, scores=result.scores, seconds=result.seconds)
+                    optimal=result.optimal, scores=result.scores, seconds=result.seconds, minimum_moves=result.minimum_moves)
         self.guests, self.rules = guests, all_rules
         self.plans.append(plan)
         return plan
