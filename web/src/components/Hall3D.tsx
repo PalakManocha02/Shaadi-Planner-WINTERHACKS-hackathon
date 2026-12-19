@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Matrix4, Vector3 } from 'three'
-import { seatedAt, square } from '../seating'
-import { seatColor } from './board'
+import { seatColor, seatedAt } from '../seating'
 import type { MapProps as Props } from './HallMap'
 
 type Pose = { yaw: number; tilt: number }
@@ -22,17 +21,17 @@ function chair(color: string, tilt: number, vacant: boolean, small: boolean) {
     ctx.fillStyle = fill
     ctx.fill()
   }
-  disk(0, 12, '#0b0914')
+  disk(0, 12, '#412b3944')
   if (vacant) {
     disk(-height, 10, color)
     ctx.strokeStyle = '#a2b9a5'
     ctx.setLineDash([3, 2])
     ctx.stroke()
   } else {
-    disk(0, 10, '#38493d')
+    disk(0, 10, '#956870')
     ctx.fillRect(-10, -height, 20, height)
     disk(-height, 11, color)
-    if (small) disk(-height, 4.5, '#16161e')
+    if (small) disk(-height, 4.5, '#673046')
   }
   return image
 }
@@ -55,17 +54,18 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
   const tables = props.tables.map(t => ({
     table: t, ...place(t, props.tables), seated: seatedAt(props.guests, props.assignment, t.id),
   }))
+  const dark = document.documentElement.dataset.theme === 'dark'
   const linen = ctx.createLinearGradient(-37, 0, 37, 0)
-  linen.addColorStop(0, '#896f45')
-  linen.addColorStop(0.26, '#554831')
-  linen.addColorStop(0.8, '#392f21')
-  linen.addColorStop(1, '#70603e')
+  linen.addColorStop(0, '#b67472')
+  linen.addColorStop(0.26, '#e7a79d')
+  linen.addColorStop(0.8, '#925869')
+  linen.addColorStop(1, '#cf9187')
   const cloth = ctx.createRadialGradient(-12, -24, 2, 0, 0, 42)
-  cloth.addColorStop(0, '#426553')
-  cloth.addColorStop(1, '#172d24')
+  cloth.addColorStop(0, dark ? '#765868' : '#fffbf3')
+  cloth.addColorStop(1, dark ? '#4a3544' : '#ffdfd5')
   const floor = ctx.createLinearGradient(0, -280, 0, 280)
-  floor.addColorStop(0, '#20332a')
-  floor.addColorStop(1, '#15231e')
+  floor.addColorStop(0, dark ? '#463543' : '#fff5ec')
+  floor.addColorStop(1, dark ? '#2d222e' : '#f5e2dd')
   const chairs = new Map<string, HTMLCanvasElement>()
   let lastTilt = 0
   const position = new Vector3()
@@ -121,15 +121,12 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
       disk(0, r, fill)
       ctx.fillRect(-r, -height * lift, r * 2, height * lift)
     }
-    plane(0, -28, width, depth, -9, '#0d1913', '#62573a')
-    plane(0, -28, width, depth, 0, floor, '#b29c6a')
-    for (const {table, x, z} of tables) {
-      plane(x, z, 160, 160, 0, (table.row + table.col) % 2 ? '#345546' : '#203c32', '#233a30')
-    }
+    plane(0, -28, width, depth, -9, dark ? '#1b161e' : '#d8b5b1', '#b68e88')
+    plane(0, -28, width, depth, 0, floor, '#c89690')
     for (const zone of zones) {
       const { label, x, z, w, d, height } = zone
-      plane(x, z, w, d, 0, '#0b1711', '#a79063')
-      plane(x, z, w, d, height, '#413d2b', '#d1b680')
+      plane(x, z, w, d, 0, '#a85a65', '#c1938b')
+      plane(x, z, w, d, height, '#ab5164', '#e99488')
       const p = project(x, z, height)
       ctx.fillStyle = '#fff'
       ctx.font = '600 22px "DM Sans Variable", sans-serif'
@@ -150,14 +147,14 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
       if (props.highlighted.size && !props.highlighted.has(table.id) && !chosen) ctx.globalAlpha = .4
       ctx.translate(center.x, center.y)
       ctx.lineWidth = 3
-      disk(0, 69, '#08081155', props.highlighted.has(table.id) ? '#61dec7' : chosen ? '#f8d58e' : undefined)
+      disk(0, 69, dark ? '#140f1755' : '#b17b7524', props.highlighted.has(table.id) ? '#18b99a' : chosen ? '#ef5b71' : undefined)
       ctx.lineWidth = 1.5
       function tableTop() {
         cylinder(37, 25, linen)
-        disk(-25 * lift, 37, chosen ? '#a1762c' : cloth, '#c9b686')
+        disk(-25 * lift, 37, chosen ? '#cf445d' : cloth, '#d68c87')
         ctx.font = '600 30px "DM Sans Variable", sans-serif'
-        ctx.fillStyle = '#fff'
-        ctx.fillText(square(table, props.tables), 0, -25 * lift)
+        ctx.fillStyle = chosen || dark ? '#fff' : '#533342'
+        ctx.fillText(String(table.id), 0, -25 * lift)
       }
       let behind = true
       for (const { x, y, i } of seats) {
@@ -168,7 +165,10 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
           const small = props.ages && (guest?.age_group === 'infant' || guest?.age_group === 'child')
           chairs.set(color, chair(color, angle, !guest, small))
         }
+        const alpha = ctx.globalAlpha
+        if (props.matches.size && !props.matches.has(guest?.id)) ctx.globalAlpha = .18
         ctx.drawImage(chairs.get(color)!, x - 13, y - 23, 26, 36)
+        ctx.globalAlpha = alpha
       }
       ctx.restore()
     }
@@ -222,7 +222,7 @@ export function Hall3D(props: Props) {
           const { x, z } = place(t, props.tables)
           const count = seatedAt(props.guests, props.assignment, t.id).length
           return <button key={t.id} className="hall-table" style={{ left: x - 69, top: z - 69 }} aria-pressed={props.selected === t.id}
-            aria-label={`${square(t, props.tables)} · Table ${t.id}, ${count} guests, ${t.capacity - count} free seats`}
+            aria-label={`Table ${t.id}, ${count} guests, ${t.capacity - count} free seats`}
             onClick={e => { if (!e.detail || !drag.current?.moved) props.onSelect(t.id) }} />
         })}</div>
       </div>

@@ -56,7 +56,9 @@ export class GuestScene {
   private ctx: CanvasRenderingContext2D
   private camera = new PerspectiveCamera(2 * Math.atan(300 / lens) * 180 / Math.PI, 1, 1, 3000)
   private rotation = new Quaternion()
-  private atlas = new Image()
+  private atlases = [new Image(), new Image()]
+  private couple = new Image()
+  dark = false
   private frame = 0
   private width = 0
   private height = 0
@@ -81,8 +83,14 @@ export class GuestScene {
     this.sample = sample
     this.camera.position.z = lens
     this.camera.updateMatrixWorld()
-    this.atlas.onload = this.invalidate
-    if (sample) this.atlas.src = '/people.webp'
+    if (sample) {
+      this.couple.onload = this.invalidate
+      this.couple.src = '/couple.webp'
+      this.atlases.forEach((image, i) => {
+        image.onload = this.invalidate
+        image.src = i ? '/family.webp' : '/people.webp'
+      })
+    }
     this.observer = new ResizeObserver(this.resize)
     this.observer.observe(canvas)
     document.fonts.addEventListener('loadingdone', this.invalidate)
@@ -91,7 +99,8 @@ export class GuestScene {
 
   dispose() {
     cancelAnimationFrame(this.frame)
-    this.atlas.onload = null
+    this.couple.onload = null
+    for (const image of this.atlases) image.onload = null
     document.fonts.removeEventListener('loadingdone', this.invalidate)
     this.observer.disconnect()
   }
@@ -173,7 +182,7 @@ export class GuestScene {
     ctx.arc(x, y, r + 2, 0, Math.PI * 2)
     ctx.shadowColor = color + (center ? 'cc' : '90')
     ctx.shadowBlur = center ? 30 : 13
-    ctx.fillStyle = '#14121c'
+    ctx.fillStyle = this.dark ? '#392d38' : '#fff9f5'
     ctx.fill()
     ctx.shadowBlur = 0
     ring(ctx, x, y, r + 2, color, center ? 2.3 : 1.6)
@@ -184,12 +193,17 @@ export class GuestScene {
     ctx.beginPath()
     ctx.arc(x, y, r - 0.6, 0, Math.PI * 2)
     ctx.clip()
-    const size = this.atlas.naturalWidth / 4
-    if (!center && index !== undefined && size && this.display.photos) {
-      ctx.drawImage(this.atlas, (index % 4) * size + 2, Math.floor(index / 4) * size + 2,
+    const atlas = this.atlases[index && index >= 16 ? 1 : 0]
+    const size = atlas.naturalWidth / 4
+    if (center && this.couple.naturalWidth && this.display.photos) {
+      ctx.fillStyle = '#ffe4d7'
+      ctx.fillRect(x - r, y - r, r * 2, r * 2)
+      ctx.drawImage(this.couple, x - 1.24 * r, y - .9 * r, 2.48 * r, 1.86 * r)
+    } else if (!center && index !== undefined && size && this.display.photos) {
+      ctx.drawImage(atlas, (index % 4) * size + 2, Math.floor(index % 16 / 4) * size + 2,
         size - 4, size - 4, x - r, y - r, r * 2, r * 2)
     } else {
-      ctx.fillStyle = center ? '#1d3429' : color + '34'
+      ctx.fillStyle = center ? '#673949' : color + '34'
       ctx.fillRect(x - r, y - r, r * 2, r * 2)
       const font = center ? r * 0.69 : r * 0.7
       this.caption(center ? monogram(this.title) : initials(name), x, y + font * 0.31, font, color)
@@ -202,10 +216,10 @@ export class GuestScene {
     ctx.font = `${size > 14 ? 650 : 530} ${size}px "DM Sans Variable", sans-serif`
     ctx.textAlign = 'center'
     ctx.lineJoin = 'round'
-    ctx.strokeStyle = '#0c0c12e0'
+    ctx.strokeStyle = this.dark ? '#211b24ea' : '#fff9f4ee'
     ctx.lineWidth = 4
     ctx.strokeText(text, x, y)
-    ctx.fillStyle = color
+    ctx.fillStyle = this.dark ? color : '#492f42'
     ctx.fillText(text, x, y)
   }
 
@@ -227,7 +241,7 @@ export class GuestScene {
     const transform = new Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
     if (!display.flat) transform.multiply(new Matrix4().makeRotationFromQuaternion(this.rotation))
     const v = new Vector4()
-    const isFace = (p: Point) => display.photos && (p.monogram || (p.photo !== undefined && this.atlas.naturalWidth))
+    const isFace = (p: Point) => display.photos && (p.monogram || (p.photo !== undefined && this.atlases[p.photo >= 16 ? 1 : 0].naturalWidth))
     this.projected = points.map(p => {
       const z = display.flat ? 0 : p.z
       const spread = 1 - z / lens
@@ -254,7 +268,7 @@ export class GuestScene {
       if (active) { adjacent.add(a); adjacent.add(b) }
       if (!display.connections && !active) continue
       const p = coords[a], q = b < 0 ? center : coords[b]
-      const color = kind === 'link' ? '#fff2d2' : points[a].color
+      const color = kind === 'link' ? (this.dark ? '#fff2d2' : '#a26419') : points[a].color
       const alpha = kind === 'circle' ? '47' : kind === 'tag' ? '2c' :
         kind === 'link' ? 'ec' : kind === 'couple' ? '61' : '50'
       const stroke = color + (active ? 'ed' : focused >= 0 ? '18' : alpha)
@@ -291,7 +305,7 @@ export class GuestScene {
             break
           }
         }
-        ctx.strokeStyle = '#ffdf9c'
+        ctx.strokeStyle = this.dark ? '#ffdf9c' : '#b8681a'
         ctx.lineWidth = 2.3
         ctx.beginPath()
         ctx.moveTo(a.x, a.y)
@@ -319,7 +333,7 @@ export class GuestScene {
       occupied.push([p.x, p.y, p.r + 3, p.r + 3])
     }
     ctx.globalAlpha = tracing ? .35 : 1
-    this.face(0, center, '#edc27f')
+    this.face(0, center, '#f58892')
     if (this.sample && display.photos) {
       const y = center.y + center.r + 1
       const r = Math.max(8, Math.min(12, base * 10.5))
@@ -327,8 +341,8 @@ export class GuestScene {
       ctx.beginPath()
       ctx.arc(center.x, y, r, 0, Math.PI * 2)
       ctx.fill()
-      ring(ctx, center.x, y, r, '#152820', 1.6)
-      ctx.fillStyle = '#17271f'
+      ring(ctx, center.x, y, r, '#542f37', 1.6)
+      ctx.fillStyle = '#542f37'
       ctx.font = `${r * 1.23}px sans-serif`
       ctx.textAlign = 'center'
       ctx.fillText('♥', center.x, y + r * 0.42)

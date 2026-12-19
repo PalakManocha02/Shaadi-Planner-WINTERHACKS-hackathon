@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download } from 'lucide-react'
-import { square } from '../seating'
 import { Dialog } from './Dialog'
 import type { Guest, Table, WeddingView } from '../types'
 
@@ -72,7 +71,7 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
   type(info.sample ? 'FICTIONAL WEDDING' + (date ? ' · ' + date : '') : date || 'W E D D I N G   D A Y', 147, 16, false, accent)
   type('R E S E R V E D   F O R', 197, 12)
   type(name, 233, 37, true)
-  type(square(table, tables) + ' · Table ' + table.id, 305, 55, true, accent)
+  type('Table ' + table.id, 305, 55, true, accent)
   type(directions(table), 355, 16)
 
   ctx.setLineDash([4, 6])
@@ -92,7 +91,7 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
     if (target) dot(x, y, 16, ink)
     ctx.font = '700 14px "DM Sans Variable", sans-serif'
     ctx.fillStyle = target ? paper : ink
-    ctx.fillText(square(t, tables), x, y + 1)
+    ctx.fillText(String(t.id), x, y + 1)
   }
   for (const [x, label] of [[54, 'ENTRANCE'], [486, 'BUFFET']] as const) {
     ctx.save()
@@ -116,7 +115,7 @@ export function SeatPass({ wedding, guest, title, date, close }: {
   const [manual, setManual] = useState(false)
   const [ready, setReady] = useState(false)
   const message = (wedding.sample ? 'Fictional wedding · ' : '') + 'Hi ' + guest.name + '! Your seat for ' + title + (date ? ' on ' + date : '') +
-    ' is at ' + square(table, wedding.tables) + ' (Table ' + table.id + ')' + '. ' + directions(table) + '. See you there!'
+    ' is at Table ' + table.id + '. ' + directions(table) + '. See you there!'
   useEffect(() => {
     let mounted = true
     const details = { sample: wedding.sample, title, date, name: guest.name, table, tables: wedding.tables, version: wedding.plan.version }

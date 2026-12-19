@@ -4,8 +4,11 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Plan a wedding for up to 400 guests on an interactive chess seating board." />
-    <meta name="theme-color" content="#101a17" />
+    <meta name="description" content="Plan a wedding for up to 400 guests on an interactive seating map." />
+    <script>
+      const saved = localStorage.getItem('shaadi-theme')
+      document.documentElement.dataset.theme = saved === 'dark' || (!saved && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
+    </script>
     <title>Shaadi Planner</title>
   </head>
   <body>

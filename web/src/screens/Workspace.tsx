@@ -1,12 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Grid2X2, Check, ChevronDown, ChevronsUpDown, Clapperboard, FileUp, Hash, List, Menu, Network,
-  PanelLeft, Plus, Search, Settings2, Users, X } from 'lucide-react'
+import { Armchair, CalendarDays, Camera, Check, ChevronDown, ChevronsUpDown, Clapperboard, FileUp,
+  Menu, Moon, Network, PanelLeft, Plus, Search, Settings2, Sun, Tags, Users, UsersRound, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { SeatPass } from '../components/SeatPass'
 import { SmallWorld } from '../graph/SmallWorld'
 import { paths, pickPair, type Pair } from '../graph/connections'
-import { square } from '../seating'
 import { circles, colorOf, groupOf, matches, monogram, sampleTitle, tagName } from '../people'
 import type { WeddingView } from '../types'
 import { GuestForm, Profile } from './Profile'
@@ -20,8 +19,8 @@ const Graph = lazy(() => import('../graph/Graph').then(m => ({ default: m.Graph 
 const Twists = lazy(() => import('../twists/Twists').then(m => ({ default: m.Twists })))
 
 const tabs = [
-  ['map', 'Seating board', Grid2X2], ['list', 'Guest list', List], ['graph', 'Graph view', Network],
-  ['twists', 'Plot twists', Clapperboard],
+  ['map', 'Seating plan', Armchair], ['list', 'Guest list', UsersRound], ['graph', 'Guest graph', Network],
+  ['twists', 'Plot twists', Clapperboard], ['relay', 'Photo relay', Camera],
 ] as const
 type View = typeof tabs[number][0]
 type Modal = 'import' | 'settings' | 'edit' | 'new' | 'pass' | null
@@ -30,17 +29,59 @@ function weddingInfo(w: WeddingView) {
   const name = w.sample ? sampleTitle : 'My wedding'
   return {
     name: localStorage.getItem('name:' + w.id) || name,
-    date: localStorage.getItem('date:' + w.id) ?? '',
+    date: localStorage.getItem('date:' + w.id) ?? (w.sample ? '2027-02-14' : ''),
   }
+}
+
+function ThemeSwitch({ dark, change }: { dark: boolean; change: (dark: boolean) => void }) {
+  function choose(isDark: boolean) {
+    const mode = isDark ? 'dark' : 'light'
+    document.documentElement.dataset.theme = mode
+    localStorage.setItem('shaadi-theme', mode)
+    change(isDark)
+  }
+  return <div role="group" aria-label="Appearance" className="theme-switch">
+    <button aria-pressed={!dark} onClick={() => choose(false)}><Sun/> Light</button>
+    <button aria-pressed={dark} onClick={() => choose(true)}><Moon/> Dark</button>
+  </div>
+}
+
+function FilterMenu({ label, choices, current, select, all, tags = false }: {
+  label: string; choices: Map<string, number>; current: string; select: (value: string) => void; all: number; tags?: boolean
+}) {
+  const [shown, setShown] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const title = (v: string) => tags ? tagName(v) : v
+  return <div className="anchor filter" onBlur={e => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setShown(false)
+  }} onKeyDown={e => {
+    if (e.key === 'Escape') { setShown(false); toggle.current?.focus() }
+  }}>
+    <button className="quiet" ref={toggle} aria-expanded={shown} aria-label={label + (current ? ', ' + title(current) : '')}
+      title={current ? title(current) : label} data-active={!!current} onClick={() => setShown(!shown)}>
+      {tags ? <Tags/> : <Users/>}<span>{current ? title(current) : label}</span><ChevronDown/>
+    </button>
+    {shown && <div className="popover filters">
+      <h3>{label}</h3>
+      {['', ...choices.keys()].map(value => <button key={value} aria-pressed={current === value}
+        onClick={() => { select(current === value ? '' : value); setShown(false); toggle.current?.focus() }}>
+        {value && !tags && <i className="dot" style={{ background: colorOf(value) }}/>}
+        <span>{value ? title(value) : tags ? 'All tags' : 'All guests'}</span>
+        {current === value && <Check/>}<small>{value ? choices.get(value) : all}</small>
+      </button>)}
+    </div>}
+  </div>
 }
 
 export function Workspace({ wedding, onOpen, onUpdate }: {
   wedding: WeddingView; onOpen: (w: WeddingView) => void; onUpdate: (w: WeddingView) => void
 }) {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [event, setEvent] = useState(() => weddingInfo(wedding))
   const [view, setView] = useState<View>('map')
   const [expanded, setExpanded] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [shortSearch, setShortSearch] = useState(() => window.innerWidth <= 740)
   const [mobileMenu, setMobileMenu] = useState(false)
   const [group, setGroup] = useState('')
   const [tag, setTag] = useState('')
@@ -56,7 +97,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [message, setMessage] = useState(wedding.warnings?.length ? 'Possible duplicates — ' + wedding.warnings.join(' · ') : '')
   const search = useRef<HTMLInputElement>(null)
   const guests = useMemo(() => wedding.guests.filter(g => g.status === 'coming'), [wedding])
-  const { groups, tags, tally } = useMemo(() => {
+  const { groups, tags } = useMemo(() => {
     const count = (values: string[]) => {
       const counts = new Map<string, number>()
       for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)
@@ -64,9 +105,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
     }
     const tally = { groups: count(guests.map(groupOf)), tags: count(guests.flatMap(g => g.tags)) }
     return {
-      groups: [...tally.groups.keys()].sort((a, b) => circles.indexOf(a) - circles.indexOf(b)),
-      tags: [...tally.tags.keys()].sort((a, b) => Number(b === 'vip') - Number(a === 'vip') || a.localeCompare(b)),
-      tally,
+      groups: new Map([...tally.groups].sort(([a], [b]) => circles.indexOf(a) - circles.indexOf(b))),
+      tags: new Map([...tally.tags].sort(([a], [b]) => Number(b === 'vip') - Number(a === 'vip') || a.localeCompare(b))),
     }
   }, [guests])
   const visible = useMemo(() => guests.filter(g => (!group || groupOf(g) === group) && (!tag || g.tags.includes(tag))), [guests, group, tag])
@@ -75,8 +115,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const guest = guests.find(g => g.id === selected)
   const recipient = guests.find(g => g.id === passFor)
   const lookup = query.trim().toUpperCase()
-  const destination = wedding.tables.find(t => square(t, wedding.tables) === lookup ||
-    'TABLE ' + t.id === lookup || String(t.id) === lookup)
+  const destination = wedding.tables.find(t => t.id === Number(lookup.match(/^(?:TABLE\s*)?#?(\d+)$/)?.[1]))
   const results = searching && lookup ? guests.filter(g => matches(g, query)) : []
   function jump() {
     if (!destination) return
@@ -91,11 +130,21 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
     { day: 'numeric', month: 'long', year: 'numeric' }) : 'Wedding workspace'
 
   useEffect(() => {
+    const onResize = () => {
+      setShortSearch(window.innerWidth <= 740)
+      if (window.innerWidth > 900) setMobileMenu(false)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  useEffect(() => {
     function key(e: KeyboardEvent) {
       if (modal || selected) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setExpanded(false)
+        setMobileMenu(false)
         setSearching(true)
         search.current?.focus()
         if (document.activeElement !== search.current) requestAnimationFrame(() => search.current?.focus())
@@ -115,10 +164,10 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
 
   function filter(nextGroup = '', nextTag = '') {
     setPair(undefined)
-    if (view === 'twists' && (nextGroup || nextTag)) setView('map')
+    if ((view === 'twists' || view === 'relay') && (nextGroup || nextTag)) setView('map')
     setGroup(nextGroup)
     setTag(nextTag)
-    if (view === 'map' || view === 'twists') {
+    if (view === 'map' || view === 'twists' || view === 'relay') {
       const first = guests.find(g => (!nextGroup || groupOf(g) === nextGroup) && (!nextTag || g.tags.includes(nextTag)))
       setTable(first ? wedding.plan.assignment[first.id] : null)
     }
@@ -164,88 +213,74 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   return (
     <main className={`workspace ${expanded ? 'expanded' : ''} ${collapsed ? 'collapsed' : ''} ${mobileMenu ? 'menu-open' : ''}`}>
       {mobileMenu && <button aria-label="Dismiss sidebar" className="scrim" onClick={() => setMobileMenu(false)}/>}
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Wedding workspace">
         <div className="brand">
           <img src="/favicon.svg" alt="" />Shaadi Planner
           <button className="icon desktop" title="Collapse sidebar" aria-label="Collapse sidebar" onClick={() => setCollapsed(true)}><PanelLeft /></button>
           <button className="icon mobile" aria-label="Close menu" onClick={() => setMobileMenu(false)}><X /></button>
         </div>
         <button className="event" title="Switch or import a wedding" onClick={() => show('import')}>
-          <span className="avatar seal">{monogram(event.name)}</span>
-          <span>{event.name}<small>{wedding.sample ? 'Fictional wedding' : date}</small></span><ChevronsUpDown />
+          {wedding.sample ? <img src="/couple.webp" alt=""/> : <span className="avatar seal">{monogram(event.name)}</span>}
+          <strong>{event.name} <ChevronsUpDown/></strong>
+          <small>{event.date && <CalendarDays/>}{date}</small>
         </button>
-        <div className="filters">
-          <details open>
-            <summary>Guest groups<ChevronDown /></summary>
-            <button aria-pressed={!group && !tag} onClick={() => filter()}>
-              <Users />All guests<small>{guests.length}</small>
-            </button>
-            {groups.map(s => (
-              <button key={s} aria-pressed={group === s} onClick={() => filter(group === s ? '' : s)}>
-                <i className="dot" style={{ background: colorOf(s) }} /><span>{s}</span>
-                <small>{tally.groups.get(s)}</small>
-              </button>
-            ))}
-          </details>
-          {!!tags.length && <details open>
-            <summary>Tags<ChevronDown /></summary>
-            {tags.map(s => (
-              <button key={s} aria-pressed={tag === s} onClick={() => filter('', tag === s ? '' : s)}>
-                <Hash /><span>{tagName(s)}</span><small>{tally.tags.get(s)}</small>
-              </button>
-            ))}
-          </details>}
-        </div>
+        <nav aria-label="Workspace views">
+          <h3>Workspace</h3>
+          {tabs.map(([id, label, Icon]) => {
+            if (id === 'relay' && new Set(Object.values(wedding.plan.assignment)).size < 2) return null
+            return <button key={id} aria-pressed={view === id} onClick={() => {
+              if (id === 'twists' || id === 'relay') filter()
+              if (id === 'twists' && !session) setSession(1)
+              setMobileMenu(false)
+              setView(id)
+            }}><Icon/>{label}</button>
+          })}
+        </nav>
         <footer>
           <button onClick={() => show('import')}><FileUp />Import guests</button>
           <button onClick={() => show('settings')}><Settings2 />Wedding settings</button>
+          <ThemeSwitch dark={dark} change={setDark}/>
         </footer>
       </aside>
-      <header className={searching ? 'searching' : ''}>
+      <header className={searching ? 'searching' : ''} inert={mobileMenu}>
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu /></button>
         {collapsed && <button className="icon desktop" aria-label="Open sidebar" onClick={() => setCollapsed(false)}><PanelLeft /></button>}
-        <nav aria-label="Workspace views">
-          {tabs.map(([id, label, Icon]) => <button key={id} className={'nav-' + id} title={label} aria-label={label} aria-pressed={view === id}
-            onClick={() => {
-              if (id === 'twists') { filter(); if (!session) setSession(1) }
-              setView(id)
-            }}>
-            <Icon /><span>{label}</span></button>)}
-        </nav>
-        <div className="spacer" />
         <div className="search anchor" onBlur={e => {
           if (!e.currentTarget.contains(e.relatedTarget)) { setSearching(false); setQuery('') }
         }}>
           <Search />
           <input ref={search} type="search" onFocus={() => setSearching(true)}
-            placeholder="Guest or square…" aria-label="Search guests" value={query} autoComplete="off"
+            placeholder={shortSearch && !searching ? 'Search…' : 'Search guests or tables…'} aria-label="Search guests" value={query} autoComplete="off"
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { if (destination) jump(); else if (results.length) open(results[0].id) } }}/>
           {!query && <kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>}
           {searching && query.trim() && <div className="popover results">
-            {destination && <button className="person match" onClick={jump}><Grid2X2/>
-              {square(destination, wedding.tables)} · Table {destination.id}<small>Show on board</small></button>}
+            {destination && <button className="person match" onClick={jump}><Armchair/>
+              Table {destination.id}<small>Show on map</small></button>}
             {results.map(g => (
               <button key={g.id} className="person match" onClick={() => open(g.id)}>
                 <Avatar guest={g} sample={wedding.sample} /><span>{g.name}{g.known_as && <small>{g.known_as}</small>}</span>
-                <small>{square(wedding.tables[wedding.plan.assignment[g.id] - 1], wedding.tables)} · Table {wedding.plan.assignment[g.id]}</small>
+                <small>Table {wedding.plan.assignment[g.id]}</small>
               </button>
             ))}
             {!destination && !results.length && <p>No matching guests.</p>}
           </div>}
         </div>
+        <div className="spacer"/>
+        <FilterMenu label="Guest groups" choices={groups} current={group} all={guests.length} select={g => filter(g)}/>
+        {tags.size > 0 && <FilterMenu tags label="Tags" choices={tags} current={tag} all={guests.length} select={t => filter('', t)}/>}
         <button className="primary add" aria-label="Add guest" onClick={() => show('new')}><Plus /><span>Add guest</span></button>
       </header>
-      <div className="content">
+      <div className="content" inert={mobileMenu}>
         <Suspense fallback={<p className="loading">Opening view…</p>}>
         {view === 'graph' && <div className={'network-view' + (pair ? ' tracing' : '')}>
-          <Graph guests={visible} sample={wedding.sample} title={event.name} trail={trail} trace={() => trace()}
+          <Graph dark={dark} guests={visible} sample={wedding.sample} title={event.name} trail={trail} trace={() => trace()}
             selected={selected} onOpen={open} expanded={expanded} onExpand={() => setExpanded(!expanded)} />
           {pair && <SmallWorld guests={visible} wedding={wedding} pair={pair} setPair={setPair}
             trail={trail ?? []} open={open} rehearse={rehearse} />}
         </div>}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
-        {view === 'map' && <Seating key={wedding.plan.version} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
+        {(view === 'map' || view === 'relay') && <Seating key={view + wedding.plan.version} playing={view === 'relay'} endRelay={() => setView('map')} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
           title={event.name} date={event.date ? date : ''} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           update={w => { onUpdate(w); setSession(0); setStart(undefined) }} />}
@@ -254,7 +289,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
             onUpdate={w => { onUpdate(w); filter() }} />
         </div>}
         </Suspense>
-        {view !== 'map' && (group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
+
         {message && <div className="toast" role="status">{message}<button className="icon" aria-label="Dismiss" onClick={() => setMessage('')}><X /></button></div>}
       </div>
       {modal === 'import' && <StartScreen onOpen={onOpen} close={() => show(null)} />}

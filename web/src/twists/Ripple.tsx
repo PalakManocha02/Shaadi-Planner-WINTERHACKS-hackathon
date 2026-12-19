@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole, RotateCcw, Ticket } from 'lucide-react'
-import { address, square } from '../seating'
 import { Avatar } from '../components/Avatar'
 import type { Guest, Table, WeddingView } from '../types'
 
@@ -19,7 +18,7 @@ function route(tables: Table[], { from, to }: Change) {
     ((a.y + b.y) / 2 - dx * bend) + ' ' + b.x + ' ' + b.y
 }
 
-const tone = (c: Change) => !c.from ? '#61ddc1' : !c.to ? '#ff91ae' : '#ffce79'
+const tone = (c: Change) => !c.from ? 'var(--success)' : !c.to ? 'var(--accent)' : 'var(--gold)'
 
 function changes(w: WeddingView): Change[] {
   const { plan, previous_assignment: before } = w
@@ -52,13 +51,13 @@ function Routes({ wedding: w, items, before, held }: {
       const n = occupied.filter(id => id === t.id).length
       const change = items.find(c => c.from === t.id || c.to === t.id)
       const pinned = held.some(id => assignment[id] === t.id)
-      const hue = change ? tone(change) : pinned ? '#baa2ff' : '#77748f'
+      const hue = change ? tone(change) : pinned ? '#baa2ff' : 'var(--muted)'
       return <g key={t.id} transform={'translate(' + x + ' ' + y + ')'}>
-        <circle r="36" fill="#12121e" />
+        <circle r="36" fill="var(--surface)" />
         <circle r="24" fill={hue} fillOpacity={change || pinned ? .24 : .1} stroke={hue} strokeOpacity=".7" />
-        <text className="route-id" y="5" style={{ fill: change ? hue : '#e4e1ee' }}>{square(t, w.tables)}</text>
+        <text className="route-id" y="5" style={{ fill: change ? hue : 'var(--text)' }}>{t.id}</text>
         {Array.from({ length: t.capacity }, (_, i) => <circle key={i} cy="-31" r="3.5"
-          transform={'rotate(' + (360 * i / t.capacity) + ')'} fill={i < n ? hue : '#292839'} />)}
+          transform={'rotate(' + (360 * i / t.capacity) + ')'} fill={i < n ? hue : 'var(--line)'} />)}
         {pinned && <g transform="translate(21 -24)"><circle r="11" fill="#bfa7ff"/>
           <LockKeyhole x="-7" y="-7" stroke="#191322" style={{ width: 14, height: 14 }}/></g>}
       </g>
@@ -105,7 +104,7 @@ export function Ripple({ wedding: w, protect, pass }: {
             <button className="person" aria-pressed={focus === guest.id} title="Trace on the map"
               onClick={() => { setBefore(false); setFocus(focus === guest.id ? '' : guest.id) }}>
               <Avatar guest={guest} sample={w.sample}/><span>{guest.name}<small>{reason}</small></span>
-              <span className="trip">{from ? address(from, w.tables) : 'In'}<ArrowRight/>{to ? address(to, w.tables) : 'Out'}</span>
+              <span className="trip">{from ? from : 'In'}<ArrowRight/>{to ? to : 'Out'}</span>
             </button>
             {from && to && protect && <button className="icon" aria-label={'Keep ' + guest.name + ' at table ' + from}
               title="Protect this guest and try another seating" onClick={() => protect(guest.id)}><LockKeyhole/></button>}
