@@ -3,6 +3,7 @@ import { Armchair, Check, ChevronDown, ChevronsUpDown, Clapperboard, FileUp, Has
   PanelLeft, Plus, Search, Settings2, Users, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
+import { SeatPass } from '../components/SeatPass'
 import { Graph } from '../graph/Graph'
 import { buildNetwork } from '../graph/layout'
 import { circles, colorOf, groupOf, matches, tagName } from '../people'
@@ -18,7 +19,7 @@ const tabs = [
   ['twists', 'Plot twists', Clapperboard],
 ] as const
 type View = typeof tabs[number][0]
-type Modal = 'import' | 'settings' | 'edit' | 'new' | null
+type Modal = 'import' | 'settings' | 'edit' | 'new' | 'pass' | null
 
 function weddingInfo(w: WeddingView) {
   const name = w.sample ? 'Aanya & Vihaan' : 'My wedding'
@@ -43,6 +44,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [selected, setSelected] = useState<string>()
   const [table, setTable] = useState<number | null>(null)
   const [modal, setModal] = useState<Modal>(null)
+  const [passFor, setPassFor] = useState<string>()
+  const [session, setSession] = useState(0)
   const [message, setMessage] = useState(wedding.warnings?.length ? 'Possible duplicates — ' + wedding.warnings.join(' · ') : '')
   const search = useRef<HTMLInputElement>(null)
   const guests = useMemo(() => wedding.guests.filter(g => g.status === 'coming'), [wedding])
@@ -52,6 +55,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const visible = useMemo(() => guests.filter(g => (!group || groupOf(g) === group) && (!tag || g.tags.includes(tag))), [guests, group, tag])
   const network = useMemo(() => buildNetwork(visible, wedding.sample), [visible, wedding.sample])
   const guest = guests.find(g => g.id === selected)
+  const recipient = guests.find(g => g.id === passFor)
   const results = guests.filter(g => matches(g, query))
   const date = event.date ? new Date(event.date + 'T00:00:00').toLocaleDateString('en-GB',
     { day: 'numeric', month: 'long', year: 'numeric' }) : 'Wedding workspace'
@@ -94,6 +98,10 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   function show(next: Modal) {
     setModal(next)
     setMobileMenu(false)
+  }
+  function seatPass(id: string) {
+    setPassFor(id)
+    show('pass')
   }
 
   return (
@@ -141,7 +149,10 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         {collapsed && <button className="icon desktop" aria-label="Open sidebar" onClick={() => setCollapsed(false)}><PanelLeft /></button>}
         <nav aria-label="Workspace views">
           {tabs.map(([id, label, Icon]) => <button key={id} className={'nav-' + id} title={label} aria-label={label} aria-pressed={view === id}
-            onClick={() => { if (id === 'twists') filter(); setView(id) }}>
+            onClick={() => {
+              if (id === 'twists') { filter(); if (!session) setSession(1) }
+              setView(id)
+            }}>
             <Icon /><span>{label}</span></button>)}
         </nav>
         <div className="spacer" />
@@ -171,8 +182,10 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           selected={selected} onOpen={open} expanded={expanded} onExpand={() => setExpanded(!expanded)} />}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
         {view === 'map' && <Seating wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable} />}
-        {view === 'twists' && <Twists wedding={wedding} guests={guests} pass={open}
-          onUpdate={w => { onUpdate(w); filter() }} />}
+        {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
+          <Twists key={session} wedding={wedding} guests={guests} pass={seatPass}
+            onUpdate={w => { onUpdate(w); filter() }} />
+        </div>}
         {(group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
         {message && <div className="toast" role="status">{message}<button className="icon" aria-label="Dismiss" onClick={() => setMessage('')}><X /></button></div>}
       </div>
@@ -200,12 +213,16 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         wedding={wedding} guests={guests} group={group} tag={tag} close={() => show(null)}
         onSaved={(w, id) => {
           onUpdate(w)
+          setSession(view === 'twists' ? session + 1 : 0)
           filter()
           setSelected(id)
           setTable(w.plan.assignment[id])
           show(null)
         }} />}
+      {modal === 'pass' && recipient && <SeatPass wedding={wedding} guest={recipient}
+        title={event.name} date={event.date ? date : ''} close={() => show(null)} />}
       {guest && !modal && <Profile key={guest.id} guest={guest} guests={guests} wedding={wedding}
+        pass={() => seatPass(guest.id)}
         edit={() => show('edit')} open={open} close={() => setSelected(undefined)}
         table={() => {
           setTable(wedding.plan.assignment[guest.id])

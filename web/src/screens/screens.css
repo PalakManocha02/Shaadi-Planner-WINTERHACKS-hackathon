@@ -77,6 +77,23 @@ kbd {
 .options label { display: flex; align-items: center; justify-content: space-between; margin-top: 13px }
 .options p { font-size: 12px; margin-top: 12px }
 .content, .graph { position: relative; min-height: 0; height: 100%; overflow: hidden }
+.twist-host { height: 100% }
+.profile-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.profile-tools .quiet { color: #ffd290 }
+.seat-pass canvas {
+  display: block; margin: 0 auto; width: min(100%, 385px, 48dvh);
+  aspect-ratio: 540/700; border-radius: 9px; box-shadow: 0 8px 24px #05030855;
+}
+.seat-pass .actions, .ink-picker { justify-content: center; margin-top: 17px; flex-wrap: wrap }
+.ink-picker { display: flex; gap: 5px }
+.ink-picker button { border: 1px solid transparent; padding: 7px 9px; gap: 7px; font-size: 13px }
+.ink-picker .dot { margin: 0 }
+.ink-picker button[aria-pressed=true] { background: #ffffff09; border-color: #544f68 }
+.seat-pass textarea { margin-top: 12px }
+@media (max-width: 390px) {
+  .seat-pass .actions button, .profile-tools button { padding-inline: 9px }
+  .ink-picker button { padding: 7px }
+}
 .graph {
   isolation: isolate;
   background:
