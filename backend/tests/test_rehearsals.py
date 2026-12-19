@@ -74,3 +74,30 @@ def test_release_and_restore_then_edit_invalidates_preview():
     assert handle("POST", url + "/guests", {"base_version": 4, "guest": guest}, store)[0] == 200
     assert handle("POST", url + "/apply", {"base_version": 4, "token": preview["token"]}, store)[0] == 409
     assert handle("POST", url + "/undo", {"base_version": 5}, store)[0] == 400
+
+
+def test_swaps_preview_only_the_pair_and_respect_hard_rules():
+    store = MemoryStore()
+    url, w = create(store)
+
+    def swap(pair, version=1):
+        return handle("POST", url + "/previews", {"base_version": version, "swap": pair}, store)
+
+    for pair in [["g1", "g2"], ["g1", "absent"], ["g2", "g2"], ["g3"]]:
+        assert swap(pair)[0] == 400
+    assert swap(["g1", "g29"])[0] == 422  # step-free
+    code, preview = swap(["g2", "g29"])
+    assert code == 200
+    old = w["plan"]["assignment"]
+    assert preview["wedding"]["plan"]["assignment"] == {**old, "g2": old["g29"], "g29": old["g2"]}
+    assert handle("GET", url, None, store)[1]["plan"] == w["plan"]
+    _, approved = handle("POST", url + "/apply", {"base_version": 1, "token": preview["token"]}, store)
+    assert approved == preview["wedding"] and approved["previous_assignment"] == old
+    assert swap(["g2", "g29"])[0] == 409
+    _, restored = handle("POST", url + "/undo", {"base_version": 2}, store)
+    assert restored["plan"]["assignment"] == old
+    _, bound = handle("POST", url + "/plans", {"base_version": 3, "rules": [
+        {"type": "together", "guests": ["g1", "g2"]}]}, store)
+    assert bound["plan"]["assignment"] == old
+    status, response = swap(["g2", "g29"], 4)
+    assert status == 422 and response["clash"]["rule_id"] == "r1"

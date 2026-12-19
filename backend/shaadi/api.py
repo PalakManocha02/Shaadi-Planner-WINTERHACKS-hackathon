@@ -123,7 +123,7 @@ def public_view(w: Wedding) -> dict:
         "rules": [r.to_dict() for r in w.rules],
         "plan": plan_to_dict(w.plan),
         "previous_assignment": w.plans[-2].assignment.copy()
-        if w.plan.rules_applied or w.plan.released else None,
+        if w.plan.rules_applied or w.plan.released or w.plan.swapped else None,
     }
 
 
@@ -255,6 +255,11 @@ def make_plan(w: Wedding, body: dict, store: Store, action: str) -> tuple[int, d
             w.save_guest(_profile(w, body.get("guest")), base)
         elif action == "undo":
             w.undo_change(base)
+        elif action == "previews" and "swap" in body:
+            if set(body) - {"base_version", "swap"}:
+                raise ValueError("Preview a table swap separately from other changes.")
+            w.swap(_ids(body["swap"], "guests"), base)
+            return 200, {"token": store.preview(w), "wedding": public_view(w)}
         elif action == "apply":
             token = body.get("token")
             candidate = store.recall(w.id, token) if isinstance(token, str) else None

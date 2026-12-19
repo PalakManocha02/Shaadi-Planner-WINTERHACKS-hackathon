@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from .hall import preset_hall
 from .models import Guest, Rule, Table
 from .rules import apply_roster, plain_sentence
-from .solver import Clash, SolveResult, solve, DEFAULT_TIME_LIMIT
+from .solver import Clash, SolveResult, check_swap, solve, DEFAULT_TIME_LIMIT
 
 MAKE_SPACE = "moved to make space"
 
@@ -39,6 +39,7 @@ class Plan:
     scores: dict[str, int] = field(default_factory=dict)
     seconds: float = 0.0
     minimum_moves: bool = False
+    swapped: bool = False
 
     @property
     def label(self) -> str:
@@ -182,12 +183,27 @@ class Wedding:
         self.plans.append(plan)
         return plan
 
+    def swap(self, pair: list[str], base_version: int) -> None:
+        if base_version != self.plan.version:
+            raise StalePlan()
+        before = self.plan.assignment
+        if len(pair) != 2 or not set(pair) <= before.keys() or before[pair[0]] == before[pair[1]]:
+            raise ValueError("Choose two seated guests at different tables.")
+        a, b = pair
+        after = {**before, a: before[b], b: before[a]}
+        clash = check_swap(self.guests, self.tables, self.rules, after, {before[a], before[b]})
+        if clash:
+            raise NoPlan(clash)
+        names = {g.id: g.name for g in self.guests}
+        moves = [Move(gid, names[gid], before[gid], after[gid], "Table swap") for gid in pair]
+        self.plans.append(Plan(base_version + 1, after, moves, swapped=True, optimal=False))
+
     def undo_change(self, base_version: int) -> None:
         """Reverse the latest rule batch only. Never roll a version number back."""
         last = self.plan
         if base_version != last.version:
             raise StalePlan()
-        if not (last.rules_applied or last.released):
+        if not (last.rules_applied or last.released or last.swapped):
             raise ValueError("Only the most recent seating change can be undone.")
         before = self.plans[-2]
         self.guests = [replace(g, status="coming") if g.id in last.cancelled else g

@@ -352,6 +352,35 @@ def _held_clash():
                  "Release a seat or change a rule and try again.")
 
 
+def check_swap(guests: list[Guest], tables: list[Table], rules: list[Rule],
+               assignment: dict[str, int], changed: set[int]) -> Clash | None:
+    """Both tables keep their headcounts. Check every affected rule with the
+    exact proposed seats fixed. A together group started at a single table,
+    so it is either entirely within the two tables or entirely outside them.
+    """
+    people = [g for g in guests if assignment.get(g.id) in changed]
+    places = [t for t in tables if t.id in changed]
+    accessible = {t.id for t in places if t.step_free}
+    for g in people:
+        if g.mobility_need and assignment[g.id] not in accessible:
+            return Clash("access", f"{g.name} needs a step-free table. Choose a table in column A.")
+    model = _Model(people, places, rules, None, with_objective=False)
+    for g in people:
+        model.m.Add(model.x[g.id, assignment[g.id]] == 1)
+    model.m.AddAssumptions(list(model.switch.values()))
+    solver = _new_solver(1)
+    status = solver.Solve(model.m)
+    if status == cp_model.INFEASIBLE:
+        core = solver.SufficientAssumptionsForInfeasibility()
+        for rule in model.rules:
+            if model.switch[rule.id].Index() in core:
+                text = describe(rule, {g.id: g.name for g in people})
+                return Clash("rule", f"This swap breaks a house rule. {text}", rule_id=rule.id)
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return Clash("swap", "This swap could not be verified. Choose a different pair.")
+    return None
+
+
 def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
           previous: dict[str, int] | None = None,
           time_limit: float = DEFAULT_TIME_LIMIT, *,
