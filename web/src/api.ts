@@ -1,4 +1,4 @@
-import type { Clash, Guest, Preview, Request, Suggestion, WeddingView } from './types'
+import type { Clash, Guest, MessageReading, Preview, Request, WeddingView } from './types'
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api'
 
@@ -41,7 +41,7 @@ export const api = {
   upload: (csv: string) => call<WeddingView>('POST', '/weddings', { csv }),
   get: (id: string) => call<WeddingView>('GET', `/weddings/${id}`),
   interpret: (w: WeddingView, text: string) =>
-    call<{ drafts: Suggestion[] }>('POST', `/weddings/${w.id}/messages`, { text }),
+    call<MessageReading>('POST', `/weddings/${w.id}/messages`, { text }),
   preview: (w: WeddingView, rules: Request[], held: string[], release: string[]) =>
     call<Preview>('POST', `/weddings/${w.id}/previews`, {
       base_version: w.plan.version, rules, protected: held, release,

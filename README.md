@@ -59,11 +59,23 @@ Try **The last auto** to see what happens one seat over capacity. Or use
 Seat holds apply to a single change. Approved together, apart and location
 rules remain active until released under **House rules**.
 
-In **From the family chat**, try the opening example, “Seat Riya and Nani
-together.” or “Add 2 to Mehra. Dadi near the entrance.” Use a separate
-sentence for each request. Select the right person for ambiguous names.
-Correct or uncheck any unsupported lines before previewing. The phrasebook
-recognizes a limited set of patterns and sends no data to a model.
+In **From the family chat**, paste a message in English, Hinglish or a mix,
+such as “Riya wants to sit with her college friends” or “Bacchon wali family
+ko khane ke paas bitha do”. Each request becomes its own rule beside the words
+it came from:
+
+- A name that fits more than one guest or family produces a question, such
+  as “Which Riya: Riya Sharma or Riya Kapoor?”. Nothing is picked until you
+  answer. A stated count that doesn't match the list (“family of 5” when the
+  family has 6) asks which is right.
+- Requests that aren't seating changes, like booking a cab or choosing a
+  specific table, are listed as **Not handled**.
+- A message with no seating change says “I didn't find a seating change
+  here” and offers two example messages.
+- Groups such as “her college friends” use the guests' tags.
+
+The phrasebook runs offline and sends no data to a model. It never picks a
+table or changes the plan; you approve every rule first.
 
 The local API keeps up to 64 previews for 30 minutes. A competing edit
 invalidates older previews. Reload the wedding to start from the latest plan.
@@ -212,6 +224,15 @@ in another terminal. These use invented weddings and include a 400-guest
 import and rejection of guest 401. Frame rates depend on the machine and browser. The check also counts
 whether the canvas keeps repainting after the drag ends.
 
+Score the message reader against the PRD's 40 test messages (30 across the
+five rule types, 10 mixed, unclear or unsupported; 22 in Hinglish). The pass
+mark is 36 exactly right with no unclear name guessed. The cases live in
+`backend/tests/data/messages_40.json`, and `pytest` enforces the pass mark.
+
+```sh
+cd backend && python -m shaadi.message_eval
+```
+
 ```sh
 uv run --with playwright python scripts/check_workspace.py --url http://localhost:5173/
 uv run --with playwright python scripts/check_twists.py --url http://localhost:5173/
@@ -222,8 +243,8 @@ uv run --with playwright python scripts/check_twists.py --url http://localhost:5
 - [x] F1 Guest list upload
 - [x] F2 First seating plan
 - [x] F3 Visual hall map
-- [x] F4 Local message to rules (limited phrasebook)
-- [ ] Optional Bedrock message agent
+- [x] F4 Message to rules: offline phrasebook, 40/40 on the PRD message tests
+- [ ] Bedrock message agent (waiting on an AWS account; the phrasebook stays as the offline fallback)
 - [x] F5 Rule approval
 - [x] F6 Re-seating with fewest moves (solver)
 - [x] F7 Change summary (screen)

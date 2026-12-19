@@ -78,6 +78,23 @@ def precheck(guests: list[Guest], tables: list[Table]) -> Clash | None:
     return None
 
 
+def _oversized_group(guests: list[Guest], tables: list[Table], rules: list[Rule]) -> Clash | None:
+    """A "seat together" rule naming more people than the largest table seats."""
+    largest = max((t.capacity for t in tables), default=0)
+    coming = {g.id for g in guests}
+    for r in _constraint_rules(rules):
+        if r.type != "together":
+            continue
+        fams = {f.casefold() for f in r.families}
+        members = {g for g in r.guests if g in coming} | {
+            g.id for g in guests if g.family.casefold() in fams}
+        if len(members) > largest:
+            return Clash("rule", f"{len(members)} guests can't share one table: a table seats "
+                                 f"{largest}. Take {len(members) - largest} out of this request: "
+                                 f"{describe(r, {g.id: g.name for g in guests})}", rule_id=r.id)
+    return None
+
+
 class _Model:
     def __init__(self, guests: list[Guest], tables: list[Table], rules: list[Rule],
                  previous: dict[str, int] | None, with_objective: bool = True):
@@ -402,7 +419,7 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
     start = time.monotonic()
     guests = [g for g in guests if g.status == "coming"]
 
-    clash = precheck(guests, tables)
+    clash = precheck(guests, tables) or _oversized_group(guests, tables, rules)
     if clash:
         return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
 

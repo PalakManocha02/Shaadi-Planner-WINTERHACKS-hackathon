@@ -159,3 +159,14 @@
   .route-row .avatar { width: 25px; height: 25px; font-size: 10px }
   .message-actions .quiet { padding: 0 9px; font-size: 12px }
 }
+
+/* Message reader: questions, requests it left out, and "no change found". */
+.twists .question { line-height: 1.5; font-size: 14px; padding: 9px 11px; margin: 6px 0;
+  border-left: 3px solid #efc16d; background: #efc16d1f; border-radius: 6px }
+.twists .not-handled, .twists .no-change { font-size: 14px; line-height: 1.5; padding: 10px 12px;
+  margin: 8px 0 12px; border: 1px solid #34343e; border-radius: 8px }
+.twists .not-handled h3 { font-size: 14px; margin: 0 0 4px }
+.twists .not-handled ul, .twists .no-change ul { margin: 4px 0 0; padding-left: 18px }
+.twists .no-change p { margin: 0 0 6px }
+.twists .examples { list-style: none; padding: 0 !important; display: grid; gap: 4px }
+.twists .examples button { text-align: left; white-space: normal }

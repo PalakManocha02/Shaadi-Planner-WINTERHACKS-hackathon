@@ -51,7 +51,7 @@ FAMILIES: list[tuple[str, str, list[str]]] = [
                         "Pallavi||a||", "Omkar||a||", "Siya||c||", "Ved||c||"]),
     ("Patel", "groom", ["Hasmukh||e||", "Jaya||e||", "Bhavesh||a||", "Hetal||a||",
                         "Chirag||a||", "Krupa||a||", "Dhruv||c||", "Riddhi||c||"]),
-    ("Bhatia", "bride", ["Ashok||a||", "Kiran||a||", "Mansi||a||college",
+    ("Bhatia", "bride", ["Ashok||a||", "Kiran||a||", "Mansi||a||",
                          "Raghav||a||", "Aryan||a||", "Zara||c||"]),
     ("Saxena", "groom", ["Alka|Masiji|a||", "Pankaj|Mausaji|a||", "Ritika||a||",
                          "Shaurya||a||", "Avyaan||c||"]),

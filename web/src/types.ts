@@ -54,10 +54,21 @@ export type Request = Pick<Rule, 'type' | 'guests' | 'families' | 'zone' | 'coun
 export interface Suggestion {
   source: string
   issue?: string
+  question?: string
   choices?: string[][]
   type?: RuleType
   zone?: Rule['zone']
   count?: number
+}
+
+export interface NotHandled { source: string; reason: string }
+
+/** What the message reader found. It never picks a table or changes the plan. */
+export interface MessageReading {
+  drafts: Suggestion[]
+  not_handled?: NotHandled[]
+  no_change?: boolean
+  examples?: string[]
 }
 
 export interface Plan {
