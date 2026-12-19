@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" role="img" aria-label="Shaadi Planner: last-minute wedding changes, the fewest guests moved">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1530"/>
+      <stop offset="0.55" stop-color="#151122"/>
+      <stop offset="1" stop-color="#0e0c17"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#a088ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#a088ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d9ccff"/>
+    </linearGradient>
+    <g id="table">
+      <circle r="13" fill="#2a2342" stroke="#4a3f73" stroke-width="1.5"/>
+      <g fill="#6b5ca8">
+        <circle cx="0" cy="-21" r="3.4"/><circle cx="12.3" cy="-17" r="3.4"/><circle cx="20" cy="-6.5" r="3.4"/>
+        <circle cx="20" cy="6.5" r="3.4"/><circle cx="12.3" cy="17" r="3.4"/><circle cx="0" cy="21" r="3.4"/>
+        <circle cx="-12.3" cy="17" r="3.4"/><circle cx="-20" cy="6.5" r="3.4"/><circle cx="-20" cy="-6.5" r="3.4"/>
+        <circle cx="-12.3" cy="-17" r="3.4"/>
+      </g>
+    </g>
+  </defs>
+
+  <rect width="1200" height="380" rx="28" fill="url(#bg)"/>
+
+  <!-- seating plan motif, fading to the right -->
+  <g opacity="0.5" transform="translate(40 0)">
+    <use href="#table" x="940" y="80"/><use href="#table" x="1020" y="80"/><use href="#table" x="1100" y="80"/>
+    <use href="#table" x="940" y="160"/><use href="#table" x="1020" y="160"/><use href="#table" x="1100" y="160"/>
+    <use href="#table" x="940" y="240"/><use href="#table" x="1020" y="240"/><use href="#table" x="1100" y="240"/>
+    <use href="#table" x="940" y="320"/><use href="#table" x="1020" y="320"/><use href="#table" x="1100" y="320"/>
+  </g>
+  <!-- group-coloured guests and one move -->
+  <g transform="translate(40 0)">
+    <circle cx="940" cy="139" r="3.6" fill="#f472b6"/><circle cx="952.3" cy="143" r="3.6" fill="#f472b6"/><circle cx="960" cy="153.5" r="3.6" fill="#60a5fa"/>
+    <circle cx="1020" cy="219" r="3.6" fill="#34d399"/><circle cx="1032.3" cy="223" r="3.6" fill="#34d399"/><circle cx="1008" cy="223" r="3.6" fill="#fbbf24"/>
+    <circle cx="1100" cy="299" r="3.6" fill="#a78bfa"/><circle cx="1112.3" cy="303" r="3.6" fill="#a78bfa"/>
+    <path d="M948 172 C 980 205, 990 205, 1008 228" fill="none" stroke="#fcd34d" stroke-width="2.5" stroke-dasharray="5 6" stroke-linecap="round"/>
+    <circle cx="1008" cy="228" r="5.5" fill="none" stroke="#fcd34d" stroke-width="2"/>
+  </g>
+  <rect x="900" y="0" width="300" height="380" rx="28" fill="url(#bg)" opacity="0.35"/>
+
+  <!-- heart logo -->
+  <circle cx="160" cy="190" r="120" fill="url(#glow)"/>
+  <g transform="translate(79 109) scale(4.5)">
+    <path fill="#a088ff" d="m18 33-16-17V8l8-5 8 4 8-4 8 5v8z"/>
+    <path fill="#d3c1ff" d="M2 8 10 3 8 14Z"/>
+    <path fill="#9972ff" d="m2 8 6 6 10 19L2 16Z"/>
+    <path fill="#bb9aff" d="m8 14 10-7-8-4Z"/>
+    <path fill="#7650ef" d="M8 14 18 7v26Z"/>
+    <path fill="#ede3ff" d="m18 7 8-4 3 10Z"/>
+    <path fill="#c3a4fc" d="m18 7 11 6-11 20Z"/>
+    <path fill="#9467ff" d="m29 13-3-10 8 5Z"/>
+    <path fill="#6640da" d="m29 13 5-5v8L18 33Z"/>
+  </g>
+  <g fill="#ede3ff">
+    <path d="M262 92 l3 9 9 3 -9 3 -3 9 -3 -9 -9 -3 9 -3z" opacity="0.9"/>
+    <path d="M70 280 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" opacity="0.6"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="300" y="178" font-family="Georgia, 'Times New Roman', serif" font-size="70" font-weight="700" fill="url(#word)" letter-spacing="-1">Shaadi Planner</text>
+  <text x="304" y="228" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" fill="#c9bdf2">Last-minute wedding changes, the fewest guests moved.</text>
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600">
+    <rect x="304" y="262" width="168" height="36" rx="18" fill="#2a2147" stroke="#5b4a99"/>
+    <text x="388" y="286" text-anchor="middle" fill="#d9ccff">English + Hinglish</text>
+    <rect x="484" y="262" width="150" height="36" rx="18" fill="#2a2147" stroke="#5b4a99"/>
+    <text x="559" y="286" text-anchor="middle" fill="#d9ccff">400 guests</text>
+    <rect x="646" y="262" width="160" height="36" rx="18" fill="#3a2d10" stroke="#a37a1c"/>
+    <text x="726" y="286" text-anchor="middle" fill="#fcd34d">Built on AWS</text>
+  </g>
+</svg>
