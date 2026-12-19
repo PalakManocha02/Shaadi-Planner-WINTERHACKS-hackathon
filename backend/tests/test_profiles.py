@@ -25,7 +25,7 @@ def test_save_profile_updates_both_ends_and_respects_access_needs():
 
 def test_invalid_link_or_no_seats_keeps_previous_version():
     store = MemoryStore()
-    csv = "name,family\n" + "".join(f"Guest {i},Family {i}\n" for i in range(150))
+    csv = "name,family\n" + "".join(f"Guest {i},Family {i}\n" for i in range(400))
     _, w = handle("POST", "/weddings", {"csv": csv}, store)
     url = f"/weddings/{w['id']}"
     guest = {"name": "A", "family": "B"}

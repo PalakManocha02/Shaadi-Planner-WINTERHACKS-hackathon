@@ -1,3 +1,5 @@
+import { sampleTitle } from '../people'
+import { GUEST_LIMIT } from '../seating'
 import { useRef, useState } from 'react'
 import { ApiError, api, type ApiErrorBody } from '../api'
 import { Notice } from '../components/Notice'
@@ -37,8 +39,8 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
       {reason && <p className="error" role="alert">{reason}</p>}
       <div className="start-grid">
         <section className="card stack" aria-labelledby="sample-title">
-          <h3 id="sample-title">Sample wedding</h3>
-          <p>Explore a fresh copy of the 140-guest wedding.</p>
+          <h3 id="sample-title">{sampleTitle}</h3>
+          <p>Explore a fictional wedding for {GUEST_LIMIT} guests in Grandmaster Hall.</p>
           <div>
             <button type="button" className="quiet" disabled={busy !== null}
               onClick={() => run('sample', api.openSample)}>
@@ -56,7 +58,7 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
             onDrop={(e) => { e.preventDefault(); setDragging(false); loadFile(e.dataTransfer.files[0]) }}
           >
             <FileUp />
-            <p>Drop a CSV file here, up to 150 guests.</p>
+            <p>Drop a CSV file here, up to {GUEST_LIMIT} guests.</p>
             <p className="muted small">Only name and family are required.</p>
             <input ref={fileInput} disabled={!!busy} type="file" accept=".csv,text/csv" hidden
               id="guest-file" onChange={(e) => { loadFile(e.target.files?.[0]); e.target.value = '' }} />
@@ -88,7 +90,7 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
       </div>
 
       <p className="privacy muted small">
-        Anyone with the wedding link can view and edit the guest list. The sample uses invented names.
+        Anyone with the wedding link can view and edit the guest list. The sample guest list is fictional.
         Please don't upload a real guest list.
       </p>
     </Dialog>

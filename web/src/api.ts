@@ -1,4 +1,4 @@
-import type { Clash, Guest, WeddingView } from './types'
+import type { Clash, Guest, Preview, Request, Suggestion, WeddingView } from './types'
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api'
 
@@ -40,6 +40,18 @@ export const api = {
   openSample: () => call<WeddingView>('POST', '/weddings', { sample: true }),
   upload: (csv: string) => call<WeddingView>('POST', '/weddings', { csv }),
   get: (id: string) => call<WeddingView>('GET', `/weddings/${id}`),
+  interpret: (w: WeddingView, text: string) =>
+    call<{ drafts: Suggestion[] }>('POST', `/weddings/${w.id}/messages`, { text }),
+  preview: (w: WeddingView, rules: Request[], held: string[], release: string[]) =>
+    call<Preview>('POST', `/weddings/${w.id}/previews`, {
+      base_version: w.plan.version, rules, protected: held, release,
+    }),
+  swap: (w: WeddingView, a: string, b: string) =>
+    call<Preview>('POST', `/weddings/${w.id}/previews`, { base_version: w.plan.version, swap: [a, b] }),
+  apply: (w: WeddingView, token: string) =>
+    call<WeddingView>('POST', `/weddings/${w.id}/apply`, { base_version: w.plan.version, token }),
+  undo: (w: WeddingView) =>
+    call<WeddingView>('POST', `/weddings/${w.id}/undo`, { base_version: w.plan.version }),
   saveGuest: (w: WeddingView, guest: Guest) => call<WeddingView>('POST', `/weddings/${w.id}/guests`, {
     base_version: w.plan.version, guest: { ...guest, id: guest.id || undefined },
   }),

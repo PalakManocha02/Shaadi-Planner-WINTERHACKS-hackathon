@@ -1,0 +1,161 @@
+
+.nav-twists, .nav-twists[aria-pressed=true] { color: #ffd290 }
+.nav-twists[aria-pressed=true]::after { background: #ffd290; box-shadow: 0 -2px 9px #ffbf6745 }
+.twists {
+  height: 100%; overflow: auto; container-type: inline-size; --gold: #ffd290;
+  background: radial-gradient(ellipse at 75% 8%, #32243755, transparent 58%), #0e0e15;
+}
+.twist-inner { max-width: 1140px; margin: 0 auto; padding: clamp(20px, 3.5cqw, 46px) clamp(20px, 4.5cqw, 54px) 54px }
+.twist-heading, .twist-tools, .deck-label, .deck-label span, .print-no, .message-actions,
+.rule-top, .take-bar, .route-row, .trip, .ripple-caption, .impact {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.twist-heading, .twist-tools, .take-bar { flex-wrap: wrap }
+.twist-heading h1 { font: 520 clamp(32px, 4.5cqw, 47px)/1.1 'Fraunces Variable', serif; letter-spacing: -.045em; color: #ffeed7 }
+.twist-heading p { margin-top: 7px; color: var(--secondary); font-size: 14px }
+.twists h2, .holds h3, .protect-tip, .restored { display: flex; gap: 9px; align-items: center }
+.twists h2 { font-size: 18px; letter-spacing: -.025em }
+.twists h2:not(.ripple h2) svg, .holds h3 svg { color: var(--gold) }
+.twists .primary { background: var(--gold); color: #281a11 }
+.twists .primary:hover { background: #ffe0af; box-shadow: 0 0 18px #ffc97e20 }
+.twists .quiet { background: #ffffff04 }
+.deck-label { margin: clamp(24px,3.6cqw,38px) 0 14px }
+.deck-label span, .print-no, .state-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em }
+.deck-label span { color: #aca9bb }
+.deck-label button, .house button, .message-actions button:first-child, .back-deck, .add-rule {
+  color: var(--gold); font-size: 13px; font-weight: 550; min-height: 28px;
+}
+.deck-label button:hover, .back-deck:hover, .message-actions button:first-child:hover, .house button:hover { color: white }
+.tickets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(12px,2cqw,24px) }
+.print-0 { --paper: #ffbf63; --ink: #481831; --red: #db4333 }
+.print-1 { --paper: #fe9baf; --ink: #421940; --red: #fe5437 }
+.print-2 { --paper: #89dfca; --ink: #122d3a; --red: #ed6446 }
+.ticket {
+  position: relative; isolation: isolate; overflow: hidden; color: var(--ink);
+  display: grid; grid-template-rows: auto auto auto 1fr; gap: 0; text-align: center;
+  padding: 16px 19px 19px; border-radius: 15px;
+  background: repeating-linear-gradient(110deg,#ffffff03 0 2px,#00000004 2px 3px), var(--paper);
+  mask: radial-gradient(circle at 0 calc(100% - 77px), transparent 8px, black 9px) intersect,
+        radial-gradient(circle at 100% calc(100% - 77px), transparent 8px, black 9px);
+  transition: transform .24s, filter .2s;
+}
+.ticket::before {
+  content: ''; position: absolute; inset: 7px; border: 1px solid currentColor; opacity: .45;
+  border-radius: 10px; z-index: -1;
+}
+.ticket::after {
+  content: ''; position: absolute; inset: auto 0 76px; border-bottom: 1px dashed currentColor; opacity: .5;
+}
+.ticket:hover { transform: translateY(-4px) rotate(-.45deg); filter: brightness(1.06) }
+.ticket:focus-visible { outline: 3px solid white; outline-offset: -4px }
+.print-no { width: 100%; align-self: start; font-size: 10px }
+.print-no i { flex: 1; border-bottom: 1px solid; opacity: .25 }
+.print-no svg { stroke-width: 2.5 }
+.ticket-art { width: 100%; height: clamp(90px, 13.3cqw, 151px); transition: transform .37s cubic-bezier(.2,.9,.45,1.5) }
+.ticket:hover .ticket-art { transform: rotate(5deg) scale(1.07) }
+.ticket strong { font: 640 clamp(20px, 2.95cqw, 33px)/1.1 'Fraunces Variable', serif; letter-spacing: -.05em; margin: 3px 0 22px }
+.stub { font-size: 13px; font-weight: 530; line-height: 1.35; min-height: 45px; display: grid; align-content: center; padding: 4px 4px 0; overflow-wrap: anywhere }
+.producers, .studio { display: grid; gap: clamp(14px,2cqw,24px); margin-top: 26px; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr) }
+.message-box, .house, .review-panel, .projection {
+  min-width: 0; background: #15151e; padding: clamp(16px,2.3cqw,25px);
+  border-radius: 15px; border: 1px solid #302e3c; overflow-wrap: anywhere;
+}
+.producers p, .holds p, .review-panel > p { margin: 7px 0 14px }
+.producers textarea { display: block; line-height: 1.55; background: #0f0f16; resize: vertical }
+.message-actions { margin-top: 14px; flex-wrap: wrap }
+.house p:last-child, .house ul { color: var(--secondary); border-top: 1px solid var(--line); padding-top: 14px }
+.house ul { padding-left: 16px; margin-bottom: 10px; line-height: 1.7; font-size: 13px }
+.house li::marker { color: var(--gold) }
+.back-deck { margin-bottom: 14px }
+.restored { margin-top: 20px; color: #6be2c1 }
+.state-label { border: 1px solid #5a4736; border-radius: 6px; padding: 7px 9px; color: var(--gold); background: #372d2340 }
+.state-label.saved { color: #6be2c1; border-color: #36594e }
+.studio { grid-template-columns: minmax(290px, .8fr) minmax(0, 1.25fr); align-items: start }
+.review-panel { padding: 19px }
+.review-panel fieldset { gap: 11px }
+.rule-top { gap: 8px }
+.rule-top input { flex-shrink: 0 }
+.rule-top select { width: auto; flex: 1; background: transparent; border: 0; font-weight: 600; padding: 6px }
+.rule-top .icon { color: var(--muted) }
+.rule-top .icon:hover { color: #ff93b9 }
+.draft-row { background: #1d1d28; border-radius: 10px; padding: 8px 11px 11px }
+.draft-row .quote { color: #d4cfe2; font-size: 13px; padding-top: 5px; margin-bottom: 5px }
+.targets { display: grid; gap: 6px; margin-top: 4px }
+.targets.near { grid-template-columns: minmax(0, 1fr) 112px }
+.targets.add { grid-template-columns: minmax(0, 1fr) 72px }
+.targets select, .holds select { font-size: 13px; text-overflow: ellipsis }
+.targets .unresolved { border-color: var(--gold); color: var(--gold) }
+.add-rule { justify-self: start; margin-left: 2px }
+.holds, .live-rules, .undo-section { padding-top: 16px; border-top: 1px solid #34323f }
+.live-rules label { margin-top: 10px }
+.held-names:not(:empty) { margin-top: 10px }
+.held-names button { max-width: 100%; overflow-wrap: anywhere }
+.preview-action { margin-bottom: 14px }
+.twists .error button { margin-left: 10px }
+.undo-section { margin-top: 20px }
+.undo-section p { margin-bottom: 12px }
+.undo-section button { margin: 0 8px 8px 0 }
+.twists .error { line-height: 1.5; font-size: 13px; padding: 9px 11px; background: #47293a7a; border-radius: 6px }
+.projection { scroll-margin-top: 16px; padding: clamp(14px,2cqw,22px); background: #13131d }
+.take-bar { padding-bottom: 14px; margin-bottom: 12px; border-bottom: 1px solid var(--line) }
+.take-bar .primary { margin-left: auto }
+.take-bar .segment button { font-size: 12px; padding: 0 7px }
+.protect-tip { color: #c8c2d5; font-size: 12.5px; margin-bottom: 16px }
+.ripple-caption { flex-wrap: wrap }
+.ripple-caption p { margin-top: 5px }
+.routes {
+  display: block; width: 100%; margin-top: 12px; padding: 10px 0;
+  border-radius: 9px; border: 1px solid var(--line);
+  background: radial-gradient(#413b5360 .7px, transparent 1px) 0 0/13px 13px, #0d0d16;
+}
+.routes text { font-size: 10px; letter-spacing: 2px; text-anchor: middle; fill: #aaa6bb; font-weight: 650 }
+.routes .route-id { font-size: 17px; letter-spacing: 0 }
+.impact { gap: 7px; justify-content: space-evenly; flex-wrap: wrap; padding: 14px 0; color: var(--gold); font-size: 13px; font-weight: 550 }
+.impact span:nth-child(2) { color: #61ddc1 }
+.impact span:last-child { color: #ff91ae }
+.route-list { max-height: min(39vh,370px); overflow: auto; border-top: 1px solid var(--line); padding-top: 6px }
+.route-row { gap: 5px }
+.route-row .person[aria-pressed=true] { background: #382f2c }
+.route-row .trip { margin-left: auto; white-space: nowrap; gap: 5px; font-size: 13px; color: var(--gold) }
+.trip svg { width: 14px }
+.route-row .icon:hover { color: var(--gold) }
+.route-row small { margin-top: 3px }
+.spinner { animation: spin 1s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (min-width: 901px) and (max-width: 1230px) {
+  header { gap: 10px; padding-inline: 18px }
+  nav { gap: 10px }
+  nav button { gap: 6px; font-size: 13px }
+  .search { width: 170px }
+  .add span, kbd { display: none }
+  .add { padding: 0 10px }
+}
+@media (min-width: 901px) and (max-width: 1030px), (min-width: 731px) and (max-width: 805px) {
+  nav button:not(.nav-twists) span { display: none }
+  nav button { padding-inline: 10px }
+}
+@container (max-width: 810px) {
+  .studio { grid-template-columns: 1fr }
+  .ticket { padding-inline: 12px }
+  .stub { font-size: 12px }
+  .preview-action .primary { min-height: 42px }
+}
+@container (max-width: 665px) {
+  .tickets, .producers { grid-template-columns: 1fr }
+  .twist-inner { padding: 22px 15px 42px }
+  .ticket { grid-template-columns: 33% 1fr; grid-template-rows: auto auto 1fr; text-align: left; padding: 13px 16px; column-gap: 12px;
+    mask: radial-gradient(circle at 34% 0, transparent 5px, black 6px) intersect, radial-gradient(circle at 34% 100%, transparent 5px, black 6px) }
+  .ticket::after { inset: 0 66% 0 auto; border-left: 1px dashed; border-bottom: none }
+  .ticket-art { grid-area: 1/1/4/2; width: calc(100% + 10px); margin-left: -11px; height: 90px }
+  .ticket strong { margin: 4px 0 3px; font-size: 22px }
+  .stub { min-height: 0; padding: 0 }
+  .twist-heading p { font-size: 13px }
+  .deck-label { margin: 16px 0 9px }
+  .producers, .studio { margin-top: 16px }
+  .review-panel { padding: 13px }
+  .impact { font-size: 12px }
+  .route-row { font-size: 13px }
+  .route-row .person { gap: 7px; padding-inline: 3px }
+  .route-row .avatar { width: 25px; height: 25px; font-size: 10px }
+  .message-actions .quiet { padding: 0 9px; font-size: 12px }
+}

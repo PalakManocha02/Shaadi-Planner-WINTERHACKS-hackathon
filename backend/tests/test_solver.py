@@ -120,7 +120,7 @@ def test_main_scenario(wedding):
     assert len(plan.cancelled) == 6 and len(plan.added) == 5
     assert [g.name for g in wedding.guests if g.id in plan.added][:2] == \
         ["Mehra guest 1", "Mehra guest 2"]
-    assert plan.moves, "Sharmas and Vermas shared a table, so someone must move"
+    assert plan.minimum_moves and len(plan.moves) == 5
     by_id = {g.id: g for g in wedding.coming()}
     a = plan.assignment
     for g in by_id.values():  # no infant or child left without a grown-up of their family
@@ -136,21 +136,22 @@ def test_keeping_two_families_apart_moves_only_what_is_needed(wedding):
     plan = wedding.reseat([Rule("r1", "apart", families=["Sharma", "Verma"],
                                 status="approved")], 1)
     check_fixed_rules(wedding)
-    assert plan.optimal
-    # Both families have a step-free elder and share table 11; one family
+    assert plan.minimum_moves
+    # Both families have a step-free elder and share table 1; one family
     # (5 people) must leave, plus whoever has to make space for them.
-    assert 1 <= len(plan.moves) <= 10
+    assert len(plan.moves) == 10
     assert any(m.reason != MAKE_SPACE for m in plan.moves)
 
 
 def test_earlier_rules_hold_after_every_change(wedding):
     wedding.reseat([Rule("r1", "apart", families=["Sharma", "Verma"], status="approved")], 1)
-    wedding.reseat([Rule("r2", "add", families=["Verma"], count=3, status="approved")], 2)
+    wedding.reseat([Rule("r2", "cancel", families=["Gupta"], status="approved"),
+                    Rule("r3", "add", families=["Verma"], count=3, status="approved")], 2)
     check_fixed_rules(wedding)
-    wedding.reseat([Rule("r3", "near", guests=ids(wedding, "Singh")[:2], zone="food",
+    wedding.reseat([Rule("r4", "near", guests=ids(wedding, "Singh")[:2], zone="food",
                          status="approved")], 3)
     check_fixed_rules(wedding)
-    assert [r.id for r in wedding.rules] == ["r1", "r2", "r3"]
+    assert [r.id for r in wedding.rules] == ["r1", "r2", "r3", "r4"]
 
 
 def test_stale_plan_version_is_refused(wedding):
@@ -160,11 +161,11 @@ def test_stale_plan_version_is_refused(wedding):
 
 # ---- F8 clashes --------------------------------------------------------------
 
-def test_adding_11_guests_with_10_free_seats_is_1_seat_short(wedding):
+def test_adding_one_guest_to_full_hall_is_1_seat_short(wedding):
     with pytest.raises(NoPlan) as e:
-        wedding.reseat([Rule("r1", "add", families=["Mehra"], count=11, status="approved")], 1)
+        wedding.reseat([Rule("r1", "add", families=["Mehra"], count=1, status="approved")], 1)
     assert e.value.clash.message == "1 seat short"
-    assert wedding.plan.version == 1 and len(wedding.coming()) == 140, "old plan stays"
+    assert wedding.plan.version == 1 and len(wedding.coming()) == 400, "old plan stays"
 
 
 def test_together_plus_apart_names_a_clashing_rule(wedding):
@@ -181,6 +182,34 @@ def test_together_plus_apart_names_a_clashing_rule(wedding):
 
 
 def test_too_many_step_free_guests_reported_as_a_number():
-    guests = [Guest(f"g{i}", f"G{i}", f"F{i}", mobility_need=True) for i in range(32)]
+    guests = [Guest(f"g{i}", f"G{i}", f"F{i}", mobility_need=True) for i in range(52)]
     r = solve(guests, preset_hall(), [])
     assert not r.ok and r.clash.message == "2 step-free seats short"
+
+
+def test_full_board_coordinates_access_and_family_packing():
+    tables = preset_hall()
+    assert len(tables) == 40 and sum(t.capacity for t in tables) == 400
+    assert {(t.row, t.col) for t in tables} == {(r, c) for r in range(1, 6) for c in range(1, 9)}
+    assert all(t.step_free == t.near_entrance == (t.col == 1) for t in tables)
+    assert all(t.near_food == (t.col == 8) for t in tables)
+    guests = [Guest(f"g{i}", f"Guest {i}", f"Group {i // 5}", mobility_need=i % 5 == 0 and i < 50)
+              for i in range(400)]
+    w = Wedding.create(guests)
+    check_fixed_rules(w)
+    assert all(len({w.plan.assignment[g.id] for g in guests if g.family == family}) == 1
+               for family in {g.family for g in guests})
+    for g in guests:
+        g.mobility_need = int(g.id[1:]) % 5 == 0 and int(g.id[1:]) < 250
+    check_fixed_rules(Wedding.create(guests))
+
+
+def test_full_board_can_exchange_a_pair_with_held_seats():
+    w = Wedding.create_sample()
+    original = w.plan.assignment
+    plan = w.reseat([Rule("r1", "together", guests=["g1", "g29"], status="approved")],
+                    1, protected=("g1", "g2"))
+    check_fixed_rules(w)
+    assert plan.minimum_moves and len(plan.moves) == 2
+    assert plan.assignment["g1"] == original["g1"] == plan.assignment["g29"]
+    assert plan.assignment["g2"] == original["g2"]

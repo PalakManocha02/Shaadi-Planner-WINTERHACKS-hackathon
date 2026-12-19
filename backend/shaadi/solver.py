@@ -3,7 +3,7 @@
 Never broken: one table per guest, at most `capacity` guests per table,
 mobility needs at a step-free table, and every approved rule.
 
-Preferences, strongest first (strict order, never traded against each other):
+Preferences in the individual seat model, strongest first:
   1. move the fewest existing guests      (skipped on the first plan)
   2. keep each family at one table        (as few tables as possible)
   3. place elders well     near the entrance, away from the speakers
@@ -12,12 +12,14 @@ Preferences, strongest first (strict order, never traded against each other):
   6. seat guests who share a tag together
 
 Strict order is achieved with one weighted objective: each level's weight is
-larger than the worst possible total of every level below it.
+larger than the worst possible total of every level below it. Large CSVs
+use best-fit packing. Large changes solve for displacement globally before
+refining the remaining preferences on the affected tables.
 """
 from __future__ import annotations
 
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from ortools.sat.python import cp_model
@@ -26,6 +28,9 @@ from .hall import ZONES
 from .models import Guest, Rule, Table
 
 DEFAULT_TIME_LIMIT = 8.0
+# Beyond this roster size, a dense guest-by-table preference model can
+# exhaust the time limit even before finding a first feasible plan.
+DENSE_LIMIT = 150
 LEVELS = ("moves", "family_split", "elders", "infants", "children", "tags")
 
 
@@ -45,6 +50,7 @@ class SolveResult:
     clash: Clash | None = None
     scores: dict[str, int] = field(default_factory=dict)
     seconds: float = 0.0
+    minimum_moves: bool = False
 
     @property
     def ok(self) -> bool:
@@ -228,9 +234,170 @@ def _new_solver(seconds: float) -> cp_model.CpSolver:
     return s
 
 
+def _pack(guests: list[Guest], tables: list[Table]) -> dict[str, int]:
+    """First plan for a large CSV without rules. Reserve every access seat
+    before filling the remaining space with best-fit family groups.
+    """
+    free = {t.id: t.capacity for t in tables}
+    assignment = {}
+    families = defaultdict(list)
+    for g in guests:
+        families[g.family.lower()].append(g)
+    groups = sorted(families.values(), key=len, reverse=True)
+    tags = defaultdict(set)
+    spare_access = (sum(t.capacity for t in tables if t.step_free)
+                    - sum(g.mobility_need for g in guests))
+    for access in (True, False):
+        for family in groups:
+            pending = [g for g in family if g.mobility_need == access and g.id not in assignment]
+            # Keep the household together if it fits without consuming a
+            # step-free seat needed by another guest.
+            if (access and pending and len(family) - len(pending) <= spare_access
+                    and any(t.step_free and free[t.id] >= len(family) for t in tables)):
+                spare_access -= len(family) - len(pending)
+                pending = family[:]
+            placed = {assignment[g.id] for g in family if g.id in assignment}
+            ages = {g.age_group for g in family}
+            shared = {tag for g in family for tag in g.tags}
+            while pending:
+                def priority(t):
+                    return (t.id not in placed, -min(free[t.id], len(pending)),
+                            "elder" in ages and not t.near_entrance,
+                            bool(ages & {"elder", "infant"}) and t.near_speakers,
+                            "infant" in ages and not t.stroller_space,
+                            "child" in ages and (not t.near_food or t.near_hot_counter),
+                            -len(shared & tags[t.id]), free[t.id], t.id)
+
+                tid = min((t for t in tables if free[t.id] and (not access or t.step_free)),
+                          key=priority).id
+                chunk, pending = pending[:free[tid]], pending[free[tid]:]
+                assignment.update({g.id: tid for g in chunk})
+                free[tid] -= len(chunk)
+                tags[tid].update(shared)
+                placed.add(tid)
+    return assignment
+
+
+def _large_change(guests, tables, rules, previous, protected, time_limit):
+    """Find the minimum move count without modelling every guest/table pair.
+
+    Guests without restrictions can stay unless their table overflows. Every
+    overflow costs exactly one move, since these guests can fill any vacancy.
+    Then optimise individual seats on the affected tables with that bound.
+    """
+    constraints = _constraint_rules(rules)
+    named = {gid for r in constraints for gid in r.guests} | set(protected)
+    families = {f.lower() for r in constraints for f in r.families}
+    fixed, flexible = [], defaultdict(list)
+    for g in guests:
+        if g.id in named or g.family.lower() in families or g.mobility_need:
+            fixed.append(g)
+        else:
+            flexible[previous.get(g.id)].append(g)
+
+    model = _Model(fixed, tables, rules, previous, with_objective=False)
+    for gid in protected:
+        if (gid, previous.get(gid)) not in model.x:
+            raise ValueError("A protected guest is missing or cancelling. Release their seat first.")
+        model.m.Add(model.x[gid, previous[gid]] == 1)
+    model.m.AddAssumptions(list(model.switch.values()))
+    cost = [1 - model.x[g.id, previous[g.id]] for g in fixed if g.id in previous]
+    disturbed = []
+    for t in tables:
+        extra = model.m.NewIntVar(0, len(flexible[t.id]), f"displaced_{t.id}")
+        model.m.Add(extra >= sum(model.x[g.id, t.id] for g in fixed)
+                    + len(flexible[t.id]) - t.capacity)
+        cost.append(extra)
+        changed = model.m.NewBoolVar(f"changed_{t.id}")
+        model.m.Add(extra == 0).OnlyEnforceIf(changed.Not())
+        disturbed.append(changed)
+    model.m.Minimize((len(tables) + 1) * sum(cost) + sum(disturbed))
+    solver = _new_solver(time_limit * .75)
+    status = solver.Solve(model.m)
+    if status == cp_model.INFEASIBLE:
+        if protected:
+            return SolveResult(None, clash=_held_clash())
+        return SolveResult(None, clash=explain_clash(fixed, tables, rules, model, solver, 1.5))
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return SolveResult(None, clash=Clash("timeout", "No plan was found in time"))
+
+    plan = model.assignment(solver)
+    load = Counter(plan.values())
+    pending = []
+    vacancies = Counter()
+    for t in tables:
+        room = t.capacity - load[t.id]
+        staying = flexible[t.id][:room]
+        plan.update({g.id: t.id for g in staying})
+        pending.extend(flexible[t.id][room:])
+        vacancies[t.id] = room - len(staying)
+    relatives = defaultdict(set)
+    for g in guests:
+        if g.id in plan:
+            relatives[g.family.lower()].add(plan[g.id])
+    for g in pending + flexible[None]:
+        family = relatives[g.family.lower()]
+        tid = max((t for t in vacancies if vacancies[t]), key=lambda t: (t in family, vacancies[t]))
+        plan[g.id] = tid
+        family.add(tid)
+        vacancies[tid] -= 1
+
+    moved = [g for g in guests if previous.get(g.id) != plan[g.id]]
+    touched = {plan[g.id] for g in moved} | {previous[g.id] for g in moved if g.id in previous}
+    # A feasible arrangement keeps every 'together' group on one side of
+    # this boundary. Apart and zone rules can be checked per table.
+    if 1 < len(touched) <= 12:
+        local = [g for g in guests if plan[g.id] in touched]
+        subset = [t for t in tables if t.id in touched]
+        locks = tuple(gid for gid in protected if plan[gid] in touched)
+        refined = _solve_model(local, subset, rules, previous, time_limit * .25, locks)
+        if refined.ok and refined.scores["moves"] <= solver.Value(sum(cost)):
+            plan.update(refined.assignment)
+    # The first pass can prove the move count, but lower preferences were
+    # optimised locally, so do not claim a globally optimal arrangement.
+    return SolveResult(plan, minimum_moves=status == cp_model.OPTIMAL,
+                       scores={"moves": sum(g.id in previous and previous[g.id] != plan[g.id]
+                                            for g in guests)})
+
+
+def _held_clash():
+    return Clash("protected", "No seating fits these rules with the selected seats held. "
+                 "Release a seat or change a rule and try again.")
+
+
+def check_swap(guests: list[Guest], tables: list[Table], rules: list[Rule],
+               assignment: dict[str, int], changed: set[int]) -> Clash | None:
+    """Both tables keep their headcounts. Check every affected rule with the
+    exact proposed seats fixed. A together group started at a single table,
+    so it is either entirely within the two tables or entirely outside them.
+    """
+    people = [g for g in guests if assignment.get(g.id) in changed]
+    places = [t for t in tables if t.id in changed]
+    accessible = {t.id for t in places if t.step_free}
+    for g in people:
+        if g.mobility_need and assignment[g.id] not in accessible:
+            return Clash("access", f"{g.name} needs a step-free table. Choose a table in column A.")
+    model = _Model(people, places, rules, None, with_objective=False)
+    for g in people:
+        model.m.Add(model.x[g.id, assignment[g.id]] == 1)
+    model.m.AddAssumptions(list(model.switch.values()))
+    solver = _new_solver(1)
+    status = solver.Solve(model.m)
+    if status == cp_model.INFEASIBLE:
+        core = solver.SufficientAssumptionsForInfeasibility()
+        for rule in model.rules:
+            if model.switch[rule.id].Index() in core:
+                text = describe(rule, {g.id: g.name for g in people})
+                return Clash("rule", f"This swap breaks a house rule. {text}", rule_id=rule.id)
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return Clash("swap", "This swap could not be verified. Choose a different pair.")
+    return None
+
+
 def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
           previous: dict[str, int] | None = None,
-          time_limit: float = DEFAULT_TIME_LIMIT) -> SolveResult:
+          time_limit: float = DEFAULT_TIME_LIMIT, *,
+          protected: tuple[str, ...] = ()) -> SolveResult:
     """Seat the coming guests. `previous` is the current plan, if any."""
     start = time.monotonic()
     guests = [g for g in guests if g.status == "coming"]
@@ -239,7 +406,25 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
     if clash:
         return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
 
+    if len(guests) > DENSE_LIMIT and previous:
+        result = _large_change(guests, tables, rules, previous, protected, time_limit)
+    elif len(guests) > DENSE_LIMIT and not protected and not _constraint_rules(rules):
+        result = SolveResult(_pack(guests, tables))
+    else:
+        result = _solve_model(guests, tables, rules, previous, time_limit, protected)
+    result.seconds = time.monotonic() - start
+    return result
+
+
+def _solve_model(guests, tables, rules, previous, time_limit, protected):
+    start = time.monotonic()
     model = _Model(guests, tables, rules, previous)
+    # Holds apply to this rehearsal only. Never infer a table from the browser.
+    for gid in protected:
+        table = model.previous.get(gid)
+        if (gid, table) not in model.x:
+            raise ValueError("A protected guest is missing or cancelling. Release their seat first.")
+        model.m.Add(model.x[gid, table] == 1)
     model.m.AddAssumptions(list(model.switch.values()))
     solver = _new_solver(time_limit)
     status = solver.Solve(model.m)
@@ -249,7 +434,9 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
         return SolveResult(model.assignment(solver), optimal=status == cp_model.OPTIMAL,
                            scores=model.score(solver), seconds=elapsed)
 
-    if status == cp_model.INFEASIBLE:
+    if status == cp_model.INFEASIBLE and protected:
+        clash = _held_clash()
+    elif status == cp_model.INFEASIBLE:
         clash = explain_clash(guests, tables, rules, model, solver,
                               max(1.0, time_limit - elapsed))
     else:

@@ -9,6 +9,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from shaadi.api import MemoryStore, handle
+from shaadi.messages import read_local
 
 STORE = MemoryStore()
 MAX_BODY = 200_000
@@ -41,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(length))
             except json.JSONDecodeError:
                 return self._send(400, {"error": "The request wasn't valid JSON."})
-        status, payload = handle(method, self.path.split("?")[0], body, STORE)
+        status, payload = handle(method, self.path.split("?")[0], body, STORE, reader=read_local)
         self._send(status, payload)
 
     def do_GET(self):

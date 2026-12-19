@@ -3,9 +3,9 @@ from shaadi.guests_csv import TEMPLATE, parse_guest_csv
 from shaadi.sample import sample_csv
 
 
-def test_sample_wedding_has_140_guests():
+def test_sample_wedding_has_400_guests():
     r = parse_guest_csv(sample_csv())
-    assert r.ok and len(r.guests) == 140
+    assert r.ok and len(r.guests) == 400
     assert not r.duplicates
 
 
@@ -50,14 +50,14 @@ def test_bad_rows_listed_by_line_and_nothing_loads():
     assert r.guests == []
 
 
-def test_more_than_150_refused_with_limit_shown():
-    rows = "".join(f"Guest {i},Fam{i % 20}\n" for i in range(151))
+def test_more_than_400_refused_with_limit_shown():
+    rows = "".join(f"Guest {i},Fam{i % 20}\n" for i in range(401))
     r = parse_guest_csv("name,family\n" + rows)
-    assert not r.ok and "151" in r.too_many and "150" in r.too_many
+    assert not r.ok and "401" in r.too_many and "400" in r.too_many
 
 
-def test_150_allowed():
-    rows = "".join(f"Guest {i},Fam{i % 20}\n" for i in range(150))
+def test_400_allowed():
+    rows = "".join(f"Guest {i},Fam{i % 20}\n" for i in range(400))
     assert parse_guest_csv("name,family\n" + rows).ok
 
 

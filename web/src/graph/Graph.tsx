@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { Box, Focus, Layers2, Maximize, Minimize, Minus, Mouse, Plus, Rotate3d, SlidersHorizontal } from 'lucide-react'
-import type { Network } from './layout'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { Box, Focus, Layers2, Maximize, Minimize, Minus, Mouse, Plus, Rotate3d, Route, SlidersHorizontal } from 'lucide-react'
+import type { Hop } from './connections'
+import { buildNetwork } from './layout'
+import type { Guest } from '../types'
 import { GuestScene, type Display } from './scene'
 
 type Location = { x: number; y: number }
@@ -30,16 +32,19 @@ function span(pointers: Map<number, Location>) {
 }
 
 interface GraphProps {
-  network: Network
+  guests: Guest[]
   sample: boolean
   title: string
   selected?: string
   onOpen: (id: string) => void
   expanded: boolean
   onExpand: () => void
+  trail?: Hop[]
+  trace: () => void
 }
 
-export function Graph({ network, sample, title, selected, onOpen, expanded, onExpand }: GraphProps) {
+export function Graph({ guests, sample, title, selected, onOpen, expanded, onExpand, trail, trace }: GraphProps) {
+  const network = useMemo(() => buildNetwork(guests, sample), [guests, sample])
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<GuestScene | null>(null)
   const [zoom, setZoom] = useState(100)
@@ -79,8 +84,9 @@ export function Graph({ network, sample, title, selected, onOpen, expanded, onEx
     }
     view.title = title
     view.display = display
+    view.trail = trail?.map(hop => network.points.findIndex(p => p.guest.id === hop.guest.id)) ?? []
     view.select(selected)
-  }, [network, display, title, selected])
+  }, [network, display, title, selected, trail])
 
   useEffect(() => {
     if (!options) return
@@ -168,6 +174,8 @@ export function Graph({ network, sample, title, selected, onOpen, expanded, onEx
           <div className="stats">{network.points.length} {network.points.length === 1 ? 'guest' : 'guests'} <b>·</b> {network.edges.length} connections</div>
         </div>
         <div className="graph-tools">
+          {!trail && network.points.length > 1 && <button className="control trace" aria-label="Small world"
+            title="Trace a connection between two guests" onClick={trace}><Route/><span>Small world</span></button>}
           <div className="segment">
             {[false, true].map(flat => (
               <button key={String(flat)} aria-pressed={display.flat === flat}
@@ -189,10 +197,10 @@ export function Graph({ network, sample, title, selected, onOpen, expanded, onEx
               <p>Shift + drag to pan. Double-click the background to reset.</p>
             </div>}
           </div>
-          <button className="icon control" title={expanded ? 'Exit focus mode' : 'Focus mode'}
+          {!trail && <button className="icon control" title={expanded ? 'Exit focus mode' : 'Focus mode'}
             aria-label={expanded ? 'Exit focus mode' : 'Focus mode'} onClick={onExpand}>
             {expanded ? <Minimize /> : <Maximize />}
-          </button>
+          </button>}
         </div>
       </div>
       <div className="hints">

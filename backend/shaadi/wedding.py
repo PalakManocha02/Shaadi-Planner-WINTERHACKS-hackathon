@@ -6,12 +6,12 @@ save and load these fields.
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .hall import preset_hall
 from .models import Guest, Rule, Table
 from .rules import apply_roster, plain_sentence
-from .solver import Clash, SolveResult, solve, DEFAULT_TIME_LIMIT
+from .solver import Clash, SolveResult, check_swap, solve, DEFAULT_TIME_LIMIT
 
 MAKE_SPACE = "moved to make space"
 
@@ -31,15 +31,21 @@ class Plan:
     assignment: dict[str, int]
     moves: list[Move] = field(default_factory=list)
     rules_applied: list[str] = field(default_factory=list)
+    released: list[str] = field(default_factory=list)
+    protected: list[str] = field(default_factory=list)
     cancelled: list[str] = field(default_factory=list)
     added: list[str] = field(default_factory=list)
     optimal: bool = True
     scores: dict[str, int] = field(default_factory=dict)
     seconds: float = 0.0
+    minimum_moves: bool = False
+    swapped: bool = False
 
     @property
     def label(self) -> str:
-        return "Best seating" if self.optimal else "Best seating found in the time allowed"
+        if self.optimal:
+            return "Best seating"
+        return "Minimum moves" if self.minimum_moves else "Suggested seating"
 
 
 class StalePlan(Exception):
@@ -74,7 +80,7 @@ class Wedding:
         if not result.ok:
             raise NoPlan(result.clash)  # type: ignore[arg-type]
         w.plans.append(Plan(1, result.assignment, optimal=result.optimal,  # type: ignore[arg-type]
-                            scores=result.scores, seconds=result.seconds))
+                            scores=result.scores, seconds=result.seconds, minimum_moves=result.minimum_moves))
         return w
 
     @classmethod
@@ -87,7 +93,7 @@ class Wedding:
         w = cls(new_wedding_id(), guests, preset_hall(), sample=True)
         assignment = sample_plan()
         assert set(assignment) == {g.id for g in guests}, "sample plan is out of date"
-        w.plans.append(Plan(1, assignment))
+        w.plans.append(Plan(1, assignment, optimal=False))
         return w
 
     @property
@@ -124,7 +130,7 @@ class Wedding:
             plan = Plan(base_version + 1, result.assignment,
                         moves=self._moves(guests, before, result.assignment, [], added),
                         added=added, optimal=result.optimal, scores=result.scores,
-                        seconds=result.seconds)
+                        seconds=result.seconds, minimum_moves=result.minimum_moves)
 
         for other in guests:
             if other.id in guest.links and guest.id not in other.links:
@@ -135,7 +141,8 @@ class Wedding:
         self.plans.append(plan)
 
     def reseat(self, new_rules: list[Rule], base_version: int,
-               time_limit: float = DEFAULT_TIME_LIMIT) -> Plan:
+               time_limit: float = DEFAULT_TIME_LIMIT, *,
+               protected: tuple[str, ...] = (), release: tuple[str, ...] = ()) -> Plan:
         """Apply newly approved rules, starting from the current plan.
 
         Nothing is saved unless a valid plan is found.
@@ -143,21 +150,68 @@ class Wedding:
         if base_version != self.plan.version:
             raise StalePlan(f"The plan is now version {self.plan.version}")
         new_rules = [r for r in new_rules if r.status == "approved"]
+        departing = {f.lower() for r in new_rules if r.type == "cancel" for f in r.families}
+        if any(f.lower() in departing for r in new_rules if r.type == "add" for f in r.families):
+            raise ValueError("A family is both cancelling and bringing extras. Choose one request.")
         guests, cancelled, added = apply_roster(self.guests, new_rules)
-        all_rules = self.rules + new_rules
+        attending = {g.id: g.family.lower() for g in guests if g.status == "coming"}
+        for r in new_rules:
+            if r.type in ("near", "together", "apart") and (
+                not set(r.guests) <= attending.keys()
+                or any(f.lower() not in attending.values() for f in r.families)
+            ):
+                raise ValueError("A seating request includes someone who is cancelling. Check the requests.")
+        active = {r.id for r in self.rules if r.status == "approved"
+                  and r.type in ("near", "together", "apart")}
+        if not set(release) <= active:
+            raise ValueError("Only active seating rules can be released.")
+        all_rules = [replace(r, status="rejected") if r.id in release else r
+                     for r in self.rules] + new_rules
         previous = {gid: t for gid, t in self.plan.assignment.items()}
 
-        result: SolveResult = solve(guests, self.tables, all_rules, previous, time_limit)
+        result: SolveResult = solve(guests, self.tables, all_rules, previous, time_limit,
+                                    protected=protected)
         if not result.ok:
             raise NoPlan(result.clash)  # type: ignore[arg-type]
 
         moves = self._moves(guests, previous, result.assignment, new_rules, added)  # type: ignore[arg-type]
         plan = Plan(self.plan.version + 1, result.assignment, moves,  # type: ignore[arg-type]
                     rules_applied=[r.id for r in new_rules], cancelled=cancelled, added=added,
-                    optimal=result.optimal, scores=result.scores, seconds=result.seconds)
+                    released=list(release), protected=list(protected),
+                    optimal=result.optimal, scores=result.scores, seconds=result.seconds, minimum_moves=result.minimum_moves)
         self.guests, self.rules = guests, all_rules
         self.plans.append(plan)
         return plan
+
+    def swap(self, pair: list[str], base_version: int) -> None:
+        if base_version != self.plan.version:
+            raise StalePlan()
+        before = self.plan.assignment
+        if len(pair) != 2 or not set(pair) <= before.keys() or before[pair[0]] == before[pair[1]]:
+            raise ValueError("Choose two seated guests at different tables.")
+        a, b = pair
+        after = {**before, a: before[b], b: before[a]}
+        clash = check_swap(self.guests, self.tables, self.rules, after, {before[a], before[b]})
+        if clash:
+            raise NoPlan(clash)
+        names = {g.id: g.name for g in self.guests}
+        moves = [Move(gid, names[gid], before[gid], after[gid], "Table swap") for gid in pair]
+        self.plans.append(Plan(base_version + 1, after, moves, swapped=True, optimal=False))
+
+    def undo_change(self, base_version: int) -> None:
+        """Reverse the latest rule batch only. Never roll a version number back."""
+        last = self.plan
+        if base_version != last.version:
+            raise StalePlan()
+        if not (last.rules_applied or last.released or last.swapped):
+            raise ValueError("Only the most recent seating change can be undone.")
+        before = self.plans[-2]
+        self.guests = [replace(g, status="coming") if g.id in last.cancelled else g
+                       for g in self.guests if g.id not in last.added]
+        self.rules = [replace(r, status="approved") if r.id in last.released else r
+                      for r in self.rules if r.id not in last.rules_applied]
+        self.plans.append(Plan(last.version + 1, before.assignment.copy(),
+                               optimal=before.optimal, scores=before.scores.copy()))
 
     def _moves(self, guests: list[Guest], before: dict[str, int], after: dict[str, int],
                new_rules: list[Rule], added: list[str]) -> list[Move]:
