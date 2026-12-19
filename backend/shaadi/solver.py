@@ -230,7 +230,8 @@ def _new_solver(seconds: float) -> cp_model.CpSolver:
 
 def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
           previous: dict[str, int] | None = None,
-          time_limit: float = DEFAULT_TIME_LIMIT) -> SolveResult:
+          time_limit: float = DEFAULT_TIME_LIMIT, *,
+          protected: tuple[str, ...] = ()) -> SolveResult:
     """Seat the coming guests. `previous` is the current plan, if any."""
     start = time.monotonic()
     guests = [g for g in guests if g.status == "coming"]
@@ -240,6 +241,12 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
         return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
 
     model = _Model(guests, tables, rules, previous)
+    # Holds apply to this rehearsal only. Never infer a table from the browser.
+    for gid in protected:
+        table = model.previous.get(gid)
+        if (gid, table) not in model.x:
+            raise ValueError("A protected guest is missing or cancelling. Release their seat first.")
+        model.m.Add(model.x[gid, table] == 1)
     model.m.AddAssumptions(list(model.switch.values()))
     solver = _new_solver(time_limit)
     status = solver.Solve(model.m)
@@ -249,7 +256,10 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
         return SolveResult(model.assignment(solver), optimal=status == cp_model.OPTIMAL,
                            scores=model.score(solver), seconds=elapsed)
 
-    if status == cp_model.INFEASIBLE:
+    if status == cp_model.INFEASIBLE and protected:
+        clash = Clash("protected", "No seating fits these rules with the selected seats held. "
+                      "Release a seat or change a rule and try again.")
+    elif status == cp_model.INFEASIBLE:
         clash = explain_clash(guests, tables, rules, model, solver,
                               max(1.0, time_limit - elapsed))
     else:

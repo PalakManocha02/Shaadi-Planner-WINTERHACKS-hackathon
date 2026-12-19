@@ -7,11 +7,17 @@ dev server and the Lambda handler both call it, so they behave the same.
     GET  /weddings/{id}             guests, tables, rules and current plan
     POST /weddings/{id}/messages    message text -> draft rules (changes nothing)
     POST /weddings/{id}/plans       approved rules + base version -> new plan or clash
+    POST /weddings/{id}/previews    rehearse rules without changing the wedding
+    POST /weddings/{id}/apply       commit the exact preview by token
+    POST /weddings/{id}/undo        reverse the latest seating change
     POST /weddings/{id}/guests      create or edit a guest, links and seating
 """
 from __future__ import annotations
 
 import re
+import secrets
+import time
+from collections import OrderedDict
 from dataclasses import asdict
 from threading import Lock
 from typing import Any, Callable, Protocol
@@ -27,11 +33,14 @@ MAX_MESSAGE = 1000
 class Store(Protocol):
     def get(self, wedding_id: str) -> Wedding | None: ...
     def put(self, wedding: Wedding) -> None: ...
+    def preview(self, wedding: Wedding) -> str: ...
+    def recall(self, wedding_id: str, token: str) -> Wedding | None: ...
 
 
 class MemoryStore:
     def __init__(self):
         self._w: dict[str, dict] = {}
+        self._previews: OrderedDict[str, tuple[float, dict]] = OrderedDict()
         self._lock = Lock()
 
     def get(self, wedding_id: str) -> Wedding | None:
@@ -45,6 +54,27 @@ class MemoryStore:
             if current and current["plans"][-1]["version"] >= wedding.plan.version:
                 raise StalePlan()
             self._w[wedding.id] = data
+
+    def preview(self, wedding: Wedding) -> str:
+        # Cache just the candidate, not another copy of the entire plan history.
+        token = secrets.token_urlsafe(24)
+        data = public_view(wedding)
+        with self._lock:
+            self._previews[token] = (time.monotonic() + 1800, data)
+            if len(self._previews) > 64:
+                self._previews.popitem(last=False)
+        return token
+
+    def recall(self, wedding_id: str, token: str) -> Wedding | None:
+        with self._lock:
+            item = self._previews.get(token)
+            if not item or item[0] <= time.monotonic() or item[1]["id"] != wedding_id:
+                return None
+            data = item[1]
+            history = self._w[wedding_id]["plans"]
+            if data["plan"]["version"] != history[-1]["version"] + 1:
+                raise StalePlan()
+        return wedding_from_dict({**data, "plans": [*history, data["plan"]]})
 
 
 # ---- (de)serialisation -------------------------------------------------------
@@ -92,6 +122,8 @@ def public_view(w: Wedding) -> dict:
         "tables": [t.to_dict() for t in w.tables],
         "rules": [r.to_dict() for r in w.rules],
         "plan": plan_to_dict(w.plan),
+        "previous_assignment": w.plans[-2].assignment.copy()
+        if w.plan.rules_applied or w.plan.released else None,
     }
 
 
@@ -139,23 +171,39 @@ def read_message(w: Wedding, body: dict, reader: Callable | None) -> tuple[int, 
         return _err(503, "Nothing was changed. Try again.")
 
 
-def _rule_from_client(d: Any, n: int) -> Rule:
-    if not isinstance(d, dict) or d.get("type") not in RULE_TYPES:
+def _ids(values: Any, key: str) -> list[str]:
+    if not isinstance(values, list) or not all(isinstance(s, str) and s.strip() for s in values):
+        raise ValueError(f"Check the list of {key}.")
+    return list(dict.fromkeys(s.strip() for s in values))
+
+
+def _rule_from_client(d: Any, n: int, w: Wedding) -> Rule:
+    if not isinstance(d, dict) or not isinstance(d.get("type"), str) or d["type"] not in RULE_TYPES:
         raise ValueError("Each rule needs a type: cancel, add, apart, together or near.")
     count = d.get("count")
-    if count is not None and (not isinstance(count, int) or not 0 < count <= 150):
+    if count is not None and (type(count) is not int or not 0 < count <= 150):
         raise ValueError("A rule's count must be a whole number from 1 to 150.")
     if d["type"] == "near" and d.get("zone") not in ("entrance", "food"):
         raise ValueError("A near rule's zone must be entrance or food.")
 
-    def strs(key: str) -> list[str]:
-        v = d.get(key) or []
-        if not isinstance(v, list) or not all(isinstance(s, str) for s in v):
-            raise ValueError(f"A rule's {key} must be a list of text.")
-        return v
-
-    return Rule(id=f"r{n}", type=d["type"], guests=strs("guests"), families=strs("families"),
-                zone=d.get("zone"), count=count, names=strs("names"),
+    guests = _ids(d.get("guests", []), "guests")
+    families = _ids(d.get("families", []), "families")
+    names = d.get("names", [])
+    if not isinstance(names, list) or not all(isinstance(s, str) for s in names):
+        raise ValueError("Check the guest names.")
+    if d["type"] == "add":
+        if len(families) != 1 or guests or not 1 <= (count or len(names)) <= 150 or len(names) > (count or len(names)):
+            raise ValueError("Choose one family and a valid number of new guests.")
+    else:
+        active = {g.id: g.family.lower() for g in w.coming()}
+        fams = {f.lower() for f in families}
+        if not (guests or families) or not set(guests) <= active.keys() or not fams <= set(active.values()):
+            raise ValueError("Choose guests or families from this wedding.")
+        if d["type"] == "apart" and (len(guests) + len(fams) < 2 or len(fams) != len(families)
+                                    or any(active[g] in fams for g in guests)):
+            raise ValueError("Choose two distinct guests or families to keep apart.")
+    return Rule(id=f"r{n}", type=d["type"], guests=guests, families=families,
+                zone=d.get("zone"), count=count, names=names,
                 source=str(d.get("source", ""))[:300], status="approved")
 
 
@@ -195,19 +243,37 @@ def _profile(w: Wedding, data: Any) -> Guest:
                  tags=tags, links=links, group=text("group"), notes=text("notes"))
 
 
-def make_plan(w: Wedding, body: dict, store: Store, *, profile: bool = False) -> tuple[int, dict]:
+def make_plan(w: Wedding, body: dict, store: Store, action: str) -> tuple[int, dict]:
     base = body.get("base_version")
-    if not isinstance(base, int):
+    if type(base) is not int:
         return _err(400, "base_version is required.")
     try:
-        if profile:
+        if base != w.plan.version:
+            raise StalePlan()
+        if action == "guests":
             w.save_guest(_profile(w, body.get("guest")), base)
+        elif action == "undo":
+            w.undo_change(base)
+        elif action == "apply":
+            token = body.get("token")
+            candidate = store.recall(w.id, token) if isinstance(token, str) else None
+            if not candidate:
+                return _err(410, "This preview expired. Preview the changes again.")
+            if candidate.plan.version != base + 1:
+                raise StalePlan()
+            w = candidate
         else:
             raw = body.get("rules")
-            if not isinstance(raw, list) or not raw:
+            protected = tuple(_ids(body.get("protected", []), "protected guests"))
+            release = tuple(_ids(body.get("release", []), "released rules"))
+            if not isinstance(raw, list) or not (raw or release):
                 return _err(400, "Approve at least one rule first.")
-            rules = [_rule_from_client(r, len(w.rules) + i + 1) for i, r in enumerate(raw)]
-            w.reseat(rules, base)
+            if len(raw) > 150:
+                return _err(400, "Rehearse up to 150 changes at a time.")
+            rules = [_rule_from_client(r, len(w.rules) + i + 1, w) for i, r in enumerate(raw)]
+            w.reseat(rules, base, protected=protected, release=release)
+            if action == "previews":
+                return 200, {"token": store.preview(w), "wedding": public_view(w)}
         store.put(w)
     except ValueError as e:
         return _err(400, str(e))
@@ -219,7 +285,7 @@ def make_plan(w: Wedding, body: dict, store: Store, *, profile: bool = False) ->
     return 200, public_view(w)
 
 
-ROUTE = re.compile(r"^/(?:api/)?weddings(?:/([A-Za-z0-9_-]{10,64})(?:/(messages|plans|guests))?)?/?$")
+ROUTE = re.compile(r"^/(?:api/)?weddings(?:/([A-Za-z0-9_-]{10,64})(?:/(messages|plans|guests|previews|apply|undo))?)?/?$")
 
 
 def handle(method: str, path: str, body: dict | None, store: Store,
@@ -238,6 +304,6 @@ def handle(method: str, path: str, body: dict | None, store: Store,
         return 200, public_view(w)
     if sub == "messages" and method == "POST":
         return read_message(w, body, reader)
-    if sub in ("plans", "guests") and method == "POST":
-        return make_plan(w, body, store, profile=sub == "guests")
+    if sub in ("plans", "guests", "previews", "apply", "undo") and method == "POST":
+        return make_plan(w, body, store, sub)
     return _err(405, "Method not allowed.")

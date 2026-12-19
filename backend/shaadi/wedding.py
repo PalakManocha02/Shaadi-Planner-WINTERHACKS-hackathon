@@ -6,7 +6,7 @@ save and load these fields.
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .hall import preset_hall
 from .models import Guest, Rule, Table
@@ -31,6 +31,8 @@ class Plan:
     assignment: dict[str, int]
     moves: list[Move] = field(default_factory=list)
     rules_applied: list[str] = field(default_factory=list)
+    released: list[str] = field(default_factory=list)
+    protected: list[str] = field(default_factory=list)
     cancelled: list[str] = field(default_factory=list)
     added: list[str] = field(default_factory=list)
     optimal: bool = True
@@ -135,7 +137,8 @@ class Wedding:
         self.plans.append(plan)
 
     def reseat(self, new_rules: list[Rule], base_version: int,
-               time_limit: float = DEFAULT_TIME_LIMIT) -> Plan:
+               time_limit: float = DEFAULT_TIME_LIMIT, *,
+               protected: tuple[str, ...] = (), release: tuple[str, ...] = ()) -> Plan:
         """Apply newly approved rules, starting from the current plan.
 
         Nothing is saved unless a valid plan is found.
@@ -144,20 +147,42 @@ class Wedding:
             raise StalePlan(f"The plan is now version {self.plan.version}")
         new_rules = [r for r in new_rules if r.status == "approved"]
         guests, cancelled, added = apply_roster(self.guests, new_rules)
-        all_rules = self.rules + new_rules
+        active = {r.id for r in self.rules if r.status == "approved"
+                  and r.type in ("near", "together", "apart")}
+        if not set(release) <= active:
+            raise ValueError("Only active seating rules can be released.")
+        all_rules = [replace(r, status="rejected") if r.id in release else r
+                     for r in self.rules] + new_rules
         previous = {gid: t for gid, t in self.plan.assignment.items()}
 
-        result: SolveResult = solve(guests, self.tables, all_rules, previous, time_limit)
+        result: SolveResult = solve(guests, self.tables, all_rules, previous, time_limit,
+                                    protected=protected)
         if not result.ok:
             raise NoPlan(result.clash)  # type: ignore[arg-type]
 
         moves = self._moves(guests, previous, result.assignment, new_rules, added)  # type: ignore[arg-type]
         plan = Plan(self.plan.version + 1, result.assignment, moves,  # type: ignore[arg-type]
                     rules_applied=[r.id for r in new_rules], cancelled=cancelled, added=added,
+                    released=list(release), protected=list(protected),
                     optimal=result.optimal, scores=result.scores, seconds=result.seconds)
         self.guests, self.rules = guests, all_rules
         self.plans.append(plan)
         return plan
+
+    def undo_change(self, base_version: int) -> None:
+        """Reverse the latest rule batch only. Never roll a version number back."""
+        last = self.plan
+        if base_version != last.version:
+            raise StalePlan()
+        if not (last.rules_applied or last.released):
+            raise ValueError("Only the most recent seating change can be undone.")
+        before = self.plans[-2]
+        self.guests = [replace(g, status="coming") if g.id in last.cancelled else g
+                       for g in self.guests if g.id not in last.added]
+        self.rules = [replace(r, status="approved") if r.id in last.released else r
+                      for r in self.rules if r.id not in last.rules_applied]
+        self.plans.append(Plan(last.version + 1, before.assignment.copy(),
+                               optimal=before.optimal, scores=before.scores.copy()))
 
     def _moves(self, guests: list[Guest], before: dict[str, int], after: dict[str, int],
                new_rules: list[Rule], added: list[str]) -> list[Move]:
