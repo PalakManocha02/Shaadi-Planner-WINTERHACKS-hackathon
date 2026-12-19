@@ -8,7 +8,7 @@ import { HallMap } from '../components/HallMap'
 import { flushSync } from 'react-dom'
 import { TableDetails } from '../components/TableDetails'
 import { colorOf, groupOf, tagName } from '../people'
-import { ageColors, seatedAt, SEAT_WORDS } from '../seating'
+import { ageColors, capacity, freeSeats, seatedAt, SEAT_WORDS } from '../seating'
 import type { Guest, WeddingView } from '../types'
 
 type Props = { wedding: WeddingView; visible: Guest[]; open: (id: string) => void }
@@ -57,15 +57,19 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
   update: (w: WeddingView) => void; filterName: string; clear: () => void
 }) {
   const { plan, tables, guests } = wedding
-  const [spatial, setSpatial] = useState(false)
-  const [ages, setAges] = useState(false)
+  const [spatial, pickSpatial] = useState(() => sessionStorage.getItem('hall-view') === '3d')
+  function setSpatial(on: boolean) {
+    sessionStorage.setItem('hall-view', on ? '3d' : '2d')
+    pickSpatial(on)
+  }
+  const [ages, setAges] = useState(() => sessionStorage.getItem('seat-colors') === 'age')
   const [printing, setPrinting] = useState(false)
   const swap = useSwap(wedding, update, selectTable)
   const relay = usePhotoRelay(wedding, CHALLENGES, playing)
   const MapView = spatial && !printing ? Hall3D : HallMap
   const table = tables.find(t => t.id === tableId)
   const count = Object.keys(plan.assignment).length
-  const seats = tables.reduce((sum, t) => sum + t.capacity, 0)
+  const seats = capacity(tables)
   const filtered = !printing && !playing && !swap.source && filterName
   const matches = new Set(filtered ? visible.map(g => g.id) : [])
   const highlighted = new Set(printing ? [] : playing ? relay.pair :
@@ -94,9 +98,9 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
             <h1>{playing ? 'Photo relay' : 'Seating plan'}</h1>
           </div>
         </div>
-        <div className="stats hall-counts">
+        <div className="stats hall-counts" title={!plan.optimal && !plan.swapped ? plan.label : undefined}>
           <span><UsersRound/>{count} {count === 1 ? 'guest' : 'guests'} seated</span>
-          <span><CircleDot/>{tables.length} tables</span><span><Armchair/>{seats - count} free seats</span>
+          <span><CircleDot/>{tables.length} {tables.length === 1 ? 'table' : 'tables'}</span><span><Armchair/>{freeSeats(tables, count)}</span>
         </div>
       </div>
       <div className="board-actions">
@@ -121,7 +125,10 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
         </Suspense>
         <div className="board-legend">
           {filtered && <button className="active-filter" onClick={clear}>{filterName} · {matches.size} <X/></button>}
-          <select aria-label="Seat colors" value={ages ? 'age' : 'group'} onChange={e => setAges(e.target.value === 'age')}>
+          <select aria-label="Seat colors" value={ages ? 'age' : 'group'} onChange={e => {
+            sessionStorage.setItem('seat-colors', e.target.value)
+            setAges(e.target.value === 'age')
+          }}>
             <option value="group">Groups</option><option value="age">Age groups</option>
           </select>
           {key.length <= 6 && key.map(([label, color]) => <span key={label}><i className="dot" style={{background:color}}/>{label}</span>)}

@@ -51,7 +51,7 @@ FAMILIES: list[tuple[str, str, list[str]]] = [
                         "Pallavi||a||", "Omkar||a||", "Siya||c||", "Ved||c||"]),
     ("Patel", "groom", ["Hasmukh||e||", "Jaya||e||", "Bhavesh||a||", "Hetal||a||",
                         "Chirag||a||", "Krupa||a||", "Dhruv||c||", "Riddhi||c||"]),
-    ("Bhatia", "bride", ["Ashok||a||", "Kiran||a||", "Mansi||a||college",
+    ("Bhatia", "bride", ["Ashok||a||", "Kiran||a||", "Mansi||a||",
                          "Raghav||a||", "Aryan||a||", "Zara||c||"]),
     ("Saxena", "groom", ["Alka|Masiji|a||", "Pankaj|Mausaji|a||", "Ritika||a||",
                          "Shaurya||a||", "Avyaan||c||"]),
@@ -72,23 +72,23 @@ FAMILIES: list[tuple[str, str, list[str]]] = [
 
 AGE = {"e": "elder", "a": "adult", "c": "child", "i": "infant"}
 
-# Visiting households on each side, grouped by the event they're attending.
-# Rotate given names so each guest has a distinct full name.
+# Out-of-town families from Chennai and Lucknow, seated in pairs. Rotate through
+# given names so that relatives and their tablemates have distinct full names.
 VISITORS = [
-    ("Baraat", "groom",
+    ("Chennai", "groom",
      "Krishnan Pillai Anand Bala Subramaniam Gopal Prasad Kumar Rajan Raoji "
      "Raman Shankar Sundar Prakash Mani Murthy Vasan Naidu Babu Sinha "
      "Nath Dutta Pai Dasgupta Rangan",
      "Veda Sohan Tejas Amala Siddharth Lavanya Naveen Sita Rishi Leela "
      "Akhil Swati Shreya Jatin Lakshya Meera Surya Radha Arun Uma "
      "Parth Charu Vijay Devika Deepa"),
-    ("Mehendi", "bride",
-     "Chawla Arora Mathur Sood Mishra Kulkarni Chandra Choudhary Bajaj Bhat "
-     "Trivedi Pandey Bhalla Dixit Jain Shetty Rana Ghosh Dey Vyas "
-     "Chauhan Lal Mehta Dhawan Khurana",
-     "Navya Neel Radha Savita Pranav Geeta Arya Jaya Raghav Akshay "
-     "Arti Kiran Suhana Vansh Gopal Madhu Tanvi Naina Mohan Ravi "
-     "Priyanka Preeti Manish Shiv Isha"),
+    ("Lucknow", "bride",
+     "Srivastava Tandon Rastogi Khare Nigam Bajpai Awasthi Mathur Kakkar Agnihotri "
+     "Dixit Shukla Pandey Tripathi Mishra Dubey Chaturvedi Upadhyay Bhargava Kaul "
+     "Zutshi Raina Dhar Wali Mattoo",
+     "Ayaan Kriti Mihir Nandini Saurabh Tanvi Utkarsh Vani Harsh Ishita "
+     "Gunjan Rachit Parul Tushar Sakshi Hemant Vidya Abhinav Yamini Chetan "
+     "Bhavna Devansh Ekta Kartik Jyoti"),
 ]
 
 
@@ -111,13 +111,13 @@ def sample_rows() -> list[dict[str, str]]:
         for name in names.split():
             rows.append(dict(name=f"{name} {family}", family=family, known_as="", side="bride",
                              age_group="adult", mobility_need="no", tags="sangeet"))
-    for event, side, surnames, first in VISITORS:
+    for city, side, surnames, first in VISITORS:
         names = first.split()
         for i, family in enumerate(surnames.split()):
             for j, age in enumerate(("elder" if i % 4 == 0 else "adult", "adult", "adult",
                                      "adult", "child" if i % 3 == 0 else "adult")):
                 name = names[(i * 7 + j) % len(names)]
-                tags = event.lower() + (";sangeet" if j < 2 else "")
+                tags = city.lower() + (";sangeet" if j < 2 else "")
                 rows.append(dict(name=f"{name} {family}", family=family, known_as="", side=side,
                                  age_group=age, mobility_need="no", tags=tags))
     return rows
@@ -146,12 +146,12 @@ def sample_profiles(guests: list[Guest]) -> None:
         "Family friends": {"Iyer", "Joshi", "Patel", "Tiwari"},
         "Colleagues": {"Chopra", "Saxena", "Menon", "Das"},
     }
-    visitor_groups = {family: ["Family friends", "Friends", "Colleagues",
+    club_groups = {family: ["Family friends", "Friends", "Colleagues",
                             "Bride's family" if side == "bride" else "Groom's family"][i % 4]
                    for _, side, surnames, _ in VISITORS for i, family in enumerate(surnames.split())}
     for guest in guests:
         guest.group = next((group for group, families in groups.items()
-                            if guest.family in families), visitor_groups.get(guest.family, "Friends"))
+                            if guest.family in families), club_groups.get(guest.family, "Friends"))
         if guest.known_as:
             guest.tags.append("vip")
         if guest.family in {"Iyer", "Mehra", "Bhatia", "Nair", "Gupta"}:

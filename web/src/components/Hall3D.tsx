@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Matrix4, Vector3 } from 'three'
-import { seatColor, seatedAt } from '../seating'
+import { describeTable, seatColor, seatedAt, sideOf, type SeatKind } from '../seating'
 import type { MapProps as Props } from './HallMap'
 
 type Pose = { yaw: number; tilt: number }
 const initial = () => ({ yaw: window.innerWidth < 720 ? -Math.PI / 2 : -0.21, tilt: 0.91 })
 // All tables share a tilt. Cache each small chair drawing at the current
 // angle instead of redrawing three ellipses and a cylinder for every seat.
-function chair(color: string, tilt: number, vacant: boolean, small: boolean) {
+function chair(color: string, tilt: number, kind: SeatKind) {
   const image = document.createElement('canvas')
   image.width = 52
   image.height = 72
@@ -22,7 +22,7 @@ function chair(color: string, tilt: number, vacant: boolean, small: boolean) {
     ctx.fill()
   }
   disk(0, 12, '#412b3944')
-  if (vacant) {
+  if (kind === 'free') {
     disk(-height, 10, color)
     ctx.strokeStyle = '#a2b9a5'
     ctx.setLineDash([3, 2])
@@ -30,30 +30,48 @@ function chair(color: string, tilt: number, vacant: boolean, small: boolean) {
   } else {
     disk(0, 10, '#956870')
     ctx.fillRect(-10, -height, 20, height)
-    disk(-height, 11, color)
-    if (small) disk(-height, 4.5, '#673046')
+    disk(-height, kind === 'infant' ? 9 : 11, color)
+    if (kind === 'elder') disk(-height, 4, '#fff')
+    if (kind === 'child' || kind === 'infant') disk(-height, 4.5, '#673046')
   }
   return image
 }
 
+const danceDepth = (tables: Props['tables']) => tables.some(t => t.near_dance_floor) ? 90 : 0
+
+// Room for a food or entrance counter along the back wall, when the hall has one there.
+const backDepth = (tables: Props['tables']) =>
+  [sideOf(tables, 'near_entrance'), sideOf(tables, 'near_food')].includes('back') ? 110 : 0
+
 function place(t: Props['tables'][number], tables: Props['tables']) {
   const { row: rows, col: cols } = tables[tables.length - 1]
-  return { x: (t.col - (cols + 1) / 2) * 160, z: (t.row - (rows + 1) / 2) * 160 }
+  return { x: (t.col - (cols + 1) / 2) * 160, z: (t.row - (rows + 1) / 2) * 160 + (danceDepth(tables) - backDepth(tables)) / 2 }
 }
 
 function createRoom(canvas: HTMLCanvasElement, props: Props) {
   const ctx = canvas.getContext('2d')!
   const targets = canvas.parentElement!.querySelector<HTMLDivElement>('.hall-targets')!
   const { row: rows, col: cols } = props.tables[props.tables.length - 1]
-  const width = cols * 160 + 214, depth = rows * 160 + 112
+  const back = backDepth(props.tables), danceSpace = danceDepth(props.tables)
+  const width = cols * 160 + 214, depth = rows * 160 + 112 + danceSpace + back
+  const middle = danceSpace / 2 - back / 2
+  const wall = (label: string, side: string | null, height: number) => side === 'back'
+    ? { label, x: 0, z: -28 + depth / 2 - 50, w: 360, d: 70, height }
+    : { label, x: (side === 'right' ? 1 : -1) * (width / 2 - 53), z: middle, w: 82, d: 192, height }
   const zones = [
-    { label: 'Mandap', x: 0, z: -depth / 2 + 12, w: 320, d: 70, height: 17 },
-    { label: 'Entrance', x: -width / 2 + 53, z: 0, w: 82, d: 192, height: 2 },
-    { label: 'Buffet', x: width / 2 - 53, z: 0, w: 82, d: 192, height: 13 },
+    { label: 'Mandap', x: 0, z: -depth / 2 + 9, w: 320, d: 70, height: 17 },
+    wall('Entrance', sideOf(props.tables, 'near_entrance') ?? 'left', 2),
+    wall('Buffet', sideOf(props.tables, 'near_food') ?? 'right', 13),
   ]
   const tables = props.tables.map(t => ({
     table: t, ...place(t, props.tables), seated: seatedAt(props.guests, props.assignment, t.id),
   }))
+  const near = tables.filter(t => t.table.near_dance_floor)
+  const dance = near.length ? {
+    x: (Math.min(...near.map(t => t.x)) + Math.max(...near.map(t => t.x))) / 2,
+    w: Math.max(...near.map(t => t.x)) - Math.min(...near.map(t => t.x)) + 140,
+    z: Math.min(...near.map(t => t.z)) - 69 - danceSpace / 2 - 8, d: danceSpace + 6,
+  } : null
   const dark = document.documentElement.dataset.theme === 'dark'
   const linen = ctx.createLinearGradient(-37, 0, 37, 0)
   linen.addColorStop(0, '#b67472')
@@ -123,6 +141,13 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
     }
     plane(0, -28, width, depth, -9, dark ? '#1b161e' : '#d8b5b1', '#b68e88')
     plane(0, -28, width, depth, 0, floor, '#c89690')
+    if (dance) {
+      plane(dance.x, dance.z, dance.w, dance.d, 1, dark ? '#643c50' : '#ffd8d5', '#d5898e')
+      const p = project(dance.x, dance.z, 2)
+      ctx.fillStyle = dark ? '#ffdedb' : '#893848'
+      ctx.font = '600 23px "DM Sans Variable", sans-serif'
+      ctx.fillText('Dance floor', p.x, p.y)
+    }
     for (const zone of zones) {
       const { label, x, z, w, d, height } = zone
       plane(x, z, w, d, 0, '#a85a65', '#c1938b')
@@ -130,7 +155,13 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
       const p = project(x, z, height)
       ctx.fillStyle = '#fff'
       ctx.font = '600 22px "DM Sans Variable", sans-serif'
+      // Keep the horizontal label readable when a narrow wall turns edge-on.
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 6
+      ctx.strokeStyle = '#ab5164'
+      ctx.strokeText(label, p.x, p.y)
       ctx.fillText(label, p.x, p.y)
+      ctx.lineWidth = 1
     }
     const angle = Math.round(tilt * 32) / 32
     if (angle !== lastTilt) { chairs.clear(); lastTilt = angle }
@@ -161,13 +192,12 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
         if (y >= 0 && behind) { tableTop(); behind = false }
         const guest = seated[i]
         const color = seatColor(guest, props.ages)
-        if (!chairs.has(color)) {
-          const small = props.ages && (guest?.age_group === 'infant' || guest?.age_group === 'child')
-          chairs.set(color, chair(color, angle, !guest, small))
-        }
+        const kind = guest?.age_group ?? 'free'
+        const key = kind + color
+        if (!chairs.has(key)) chairs.set(key, chair(color, angle, kind))
         const alpha = ctx.globalAlpha
         if (props.matches.size && !props.matches.has(guest?.id)) ctx.globalAlpha = .18
-        ctx.drawImage(chairs.get(color)!, x - 13, y - 23, 26, 36)
+        ctx.drawImage(chairs.get(key)!, x - 13, y - 23, 26, 36)
         ctx.globalAlpha = alpha
       }
       ctx.restore()
@@ -220,9 +250,9 @@ export function Hall3D(props: Props) {
         <canvas ref={canvas} aria-hidden="true" />
         <div className="hall-targets">{props.tables.map(t => {
           const { x, z } = place(t, props.tables)
-          const count = seatedAt(props.guests, props.assignment, t.id).length
+          const seated = seatedAt(props.guests, props.assignment, t.id)
           return <button key={t.id} className="hall-table" style={{ left: x - 69, top: z - 69 }} aria-pressed={props.selected === t.id}
-            aria-label={`Table ${t.id}, ${count} guests, ${t.capacity - count} free seats`}
+            aria-label={describeTable(t, seated)}
             onClick={e => { if (!e.detail || !drag.current?.moved) props.onSelect(t.id) }} />
         })}</div>
       </div>

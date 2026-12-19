@@ -25,6 +25,7 @@ export interface Table {
   near_food: boolean
   near_hot_counter: boolean
   near_speakers: boolean
+  near_dance_floor?: boolean
   stroller_space: boolean
 }
 
@@ -54,10 +55,28 @@ export type Request = Pick<Rule, 'type' | 'guests' | 'families' | 'zone' | 'coun
 export interface Suggestion {
   source: string
   issue?: string
+  question?: string
   choices?: string[][]
   type?: RuleType
   zone?: Rule['zone']
   count?: number
+}
+
+export interface NotHandled { source: string; reason: string }
+
+/** What the message reader found. It never picks a table or changes the plan. */
+export interface MessageReading {
+  drafts: Suggestion[]
+  not_handled?: NotHandled[]
+  no_change?: boolean
+  examples?: string[]
+  /** "bedrock" (Strands + Amazon Nova) or "phrasebook" (offline). */
+  reader?: 'bedrock' | 'phrasebook'
+  /** Set when Bedrock was unavailable and the phrasebook answered instead. */
+  fallback?: string
+  /** Set when the model's reply wasn't in the rules format, even after a retry. */
+  unreadable?: boolean
+  error?: string
 }
 
 export interface Plan {
@@ -98,4 +117,23 @@ export interface Clash {
   seats_short: number | null
   rule_id: string | null
   rule_ids: string[]
+}
+
+export type HallSide = 'left' | 'right' | 'back'
+
+export interface HallSpec {
+  rows: number
+  columns: number
+  seats_per_table: number
+  entrance: HallSide
+  food: HallSide
+  dance_floor: boolean
+}
+
+export interface HallDraft {
+  hall: HallSpec
+  seen: { stage: boolean; dance_floor: boolean }
+  unsure: ('entrance' | 'food')[]
+  visible_tables: number
+  notes: string[]
 }

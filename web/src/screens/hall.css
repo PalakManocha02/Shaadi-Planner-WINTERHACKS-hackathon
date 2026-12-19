@@ -1,0 +1,38 @@
+/* Hall setup on the start screen: photos, Nova's draft, fields and preview. */
+dialog:has(.hall-preview) { width: min(900px, 96vw) }
+.hall-setup { display: grid; gap: 14px; padding-bottom: 20px; margin-bottom: 18px; border-bottom: 1px solid var(--line) }
+.hall-setup .hall-choice { height: auto; flex-wrap: wrap }
+.hall-setup .hall-choice button { height: auto; flex: auto; padding: 8px; font-size: 13px }
+.hall-photos { display: grid; gap: 10px; justify-items: start }
+.hall-photos .muted { line-height: 1.5 }
+.thumbs { display: flex; gap: 10px; flex-wrap: wrap }
+.thumbs figure { position: relative; margin: 0 }
+.thumbs img { width: 132px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line) }
+.thumbs .icon { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; background: #000a; color: white; border-radius: 50% }
+.add-photo { width: 132px; height: 88px; border: 1px dashed var(--edge); border-radius: 8px; background: var(--well);
+  display: grid; place-content: center; justify-items: center; gap: 4px; font-size: 14px; color: var(--accent) }
+.add-photo svg { width: 22px }
+.hall-photos .primary svg { width: 16px; margin-right: 6px }
+.spin { animation: spin 1s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+.draft-notes { font-size: 14px; line-height: 1.5; background: var(--tint); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100% }
+.draft-notes p svg { width: 15px; vertical-align: -2px; color: var(--accent) }
+.draft-notes ul { margin: 6px 0 0 18px; color: var(--secondary) }
+.hall-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start }
+.hall-fields label { font-size: 14px }
+.hall-fields .unsure select { border-color: #e7b75f }
+.hall-fields .unsure small { color: var(--gold); font-size: 13px }
+.hall-fields .check { grid-column: 1 / -1 }
+.hall-preview { display: grid; gap: 8px }
+.preview-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--secondary) }
+.hall-sample { container-type: size; display: flex; flex-direction: column; height: clamp(310px,44dvh,440px);
+  border: 1px solid var(--line); border-radius: 20px; background: var(--stage); overflow: hidden }
+.hall-sample .model { height: 100%; padding-bottom: 10px }
+.hall-sample .board-frame { border-radius: 0 }
+.hall-sample .mandap img { width: min(25cqw, 22cqh) }
+.hall-setup, .hall-preview, .hall-photos, .hall-sample { min-width: 0; grid-template-columns: minmax(0, 1fr) }
+.hall-photos .primary { white-space: normal; padding: 8px 12px }
+.preview-head { gap: 8px }
+.preview-head .segment { flex: none }
+.hall-preview .orbit-hint { margin-top: 4px }
+@media (max-width: 640px) { .hall-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) } }

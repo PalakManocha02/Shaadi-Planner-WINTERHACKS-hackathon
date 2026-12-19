@@ -1,5 +1,5 @@
-import { LogIn, Utensils } from 'lucide-react'
-import { seatColor, seatedAt } from '../seating'
+import { LogIn, Music2, Utensils } from 'lucide-react'
+import { describeTable, seatColor, seatedAt, sideOf } from '../seating'
 import type { Guest, Table } from '../types'
 
 export interface MapProps {
@@ -32,28 +32,33 @@ function Garland() {
 
 export function HallMap({ tables, guests, assignment, selected, highlighted, matches, ages, onSelect, relay }: MapProps) {
   const { row: rows, col: cols } = tables[tables.length - 1]
+  const entrance = sideOf(tables, 'near_entrance') ?? 'left'
+  const food = sideOf(tables, 'near_food') ?? 'right'
+  const dance = tables.filter(t => t.near_dance_floor)
   return <div className="board-frame">
     <div className="mandap">
       <Garland/>
       <div><img src="/mandap.webp" alt=""/>Mandap</div>
       <Garland/>
     </div>
+    {!!dance.length && <div className="dance-floor" style={{ width: dance.length / cols * 100 + '%' }}>
+      <Music2/> Dance floor
+    </div>}
     <div className="board-floor">
-      <span className="way entry"><LogIn/>Entrance</span>
+      <span className={'way ' + entrance}><LogIn/>Entrance</span>
       <div className="hall-map board" role="group" aria-label="Seating plan, choose a table"
-        style={{ gridTemplateColumns: 'repeat(' + cols + ',1fr)', gridTemplateRows: 'repeat(' + rows + ',1fr)' }}>
+        style={{ aspectRatio: cols + ' / ' + rows, gridTemplateColumns: 'repeat(' + cols + ',1fr)', gridTemplateRows: 'repeat(' + rows + ',1fr)' }}>
         {tables.map(t => {
           const seated = seatedAt(guests, assignment, t.id)
           const lit = highlighted.has(t.id)
-          const description = 'Table ' + t.id + ', ' + seated.length + ' guests, ' +
-            (t.capacity - seated.length) + ' free seats' + (t.step_free ? ', step-free' : '')
+          const description = describeTable(t, seated)
           return <button key={t.id} aria-pressed={selected === t.id} data-table={t.id}
             title={description} aria-label={description + (lit ? relay ? ', photo relay' : ', filter match' : '')}
             className={['hall-table', lit ? 'lit' : highlighted.size ? 'dim' : ''].join(' ')}
             onClick={() => onSelect(t.id)}
             onKeyDown={e => {
               const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]
-              if (!step || (step === 1 && t.col === cols) || (step === -1 && t.col === 1)) return
+              if (!step || (e.key === 'ArrowRight' && t.col === cols) || (e.key === 'ArrowLeft' && t.col === 1)) return
               e.preventDefault()
               const next = e.currentTarget.parentElement?.children[t.id - 1 + step] as HTMLButtonElement | undefined
               next?.focus()
@@ -63,7 +68,7 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
               {Array.from({ length: t.capacity }, (_, i) => {
                 const g = seated[i]
                 const angle = i * Math.PI * 2 / t.capacity
-                return <i key={i} className={g ? 'occupied' : 'vacant'} title={g?.name ?? 'Free seat'}
+                return <i key={i} className={g ? 'occupied ' + g.age_group : 'vacant'} title={g ? g.name + ' · ' + g.age_group : 'Free seat'}
                   style={{
                     left: 50 + Math.sin(angle) * 41 + '%', top: 50 - Math.cos(angle) * 41 + '%',
                     backgroundColor: g && seatColor(g, ages),
@@ -74,7 +79,7 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
           </button>
         })}
       </div>
-      <span className="way food"><Utensils/>Buffet</span>
+      <span className={'way ' + food}><Utensils/>Buffet</span>
     </div>
   </div>
 }

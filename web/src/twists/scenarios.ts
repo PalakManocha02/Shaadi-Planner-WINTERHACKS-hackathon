@@ -1,5 +1,5 @@
-import { GUEST_LIMIT } from '../seating'
-import type { Guest, Request, Rule, RuleType, Suggestion, WeddingView } from '../types'
+import { capacity, GUEST_LIMIT } from '../seating'
+import type { Guest, NotHandled, Request, Rule, RuleType, Suggestion, WeddingView } from '../types'
 
 export type Draft = {
   type: RuleType
@@ -11,6 +11,7 @@ export type Draft = {
   choices?: string[][]
   enabled: boolean
   issue?: string
+  question?: string
 }
 
 export function draft(type: RuleType, first = '', second = '', count = 1): Draft {
@@ -18,20 +19,32 @@ export function draft(type: RuleType, first = '', second = '', count = 1): Draft
 }
 
 export function fromMessage(item: Suggestion): Draft {
-  const pick = (choices?: string[]) => choices?.length === 1 ? choices[0] : ''
+  // The reader never guesses: an ambiguous name waits for the planner. A question with
+  // no ambiguous name is a count check ("family of 5"), so the planner confirms the family.
+  const confirmOnly = !!item.question && !!item.choices?.every(c => c.length === 1)
+  const pick = (choices?: string[]) => choices?.length === 1 && !confirmOnly ? choices[0] : ''
   return {
     ...draft(item.type ?? 'near', pick(item.choices?.[0]), pick(item.choices?.[1]), item.count),
     zone: item.zone ?? 'entrance', source: item.source, choices: item.choices, issue: item.issue,
+    question: item.question,
   }
 }
 
 export const pair = (type: RuleType) => type === 'apart' || type === 'together'
 export const familyKey = (family: string) => 'f:' + family
+export const tagKey = (tag: string) => 't:' + tag
 
-export function toRule(d: Draft): Request {
+/** Everyone coming who carries a tag, such as college friends. */
+export function tagged(guests: Guest[], tag: string) {
+  return guests.filter(g => g.status === 'coming' && g.tags.includes(tag)).map(g => g.id)
+}
+
+export function toRule(d: Draft, guests: Guest[] = []): Request {
   const targets = pair(d.type) ? [d.first, d.second] : [d.first]
+  const people = targets.flatMap(t => t.startsWith('t:') ? tagged(guests, t.slice(2)) :
+    t.startsWith('f:') ? [] : [t])
   return {
-    type: d.type, guests: targets.filter(t => !t.startsWith('f:')),
+    type: d.type, guests: [...new Set(people)],
     families: targets.filter(t => t.startsWith('f:')).map(t => t.slice(2)),
     count: d.type === 'add' ? d.count : null, zone: d.type === 'near' ? d.zone : null,
   }
@@ -56,14 +69,14 @@ export function activeRules(w: WeddingView) {
   return w.rules.filter(r => r.status === 'approved' && r.type !== 'add' && r.type !== 'cancel')
 }
 
-export interface Scenario { title: string; caption: string; rules: Draft[] }
+export interface Scenario { title: string; caption: string; rules: Draft[]; notHandled?: NotHandled[]; readBy?: string }
 
 export function stories(w: WeddingView, guests: Guest[]): Scenario[] {
   const a = w.plan.assignment
   const families = new Set(guests.map(g => g.family))
   const sample = w.sample && ['Gupta', 'Mehra', 'Verma', 'Sharma'].every(f => families.has(f))
   const family = sample ? 'Mehra' : guests[0].family
-  const late = draft('add', familyKey(family), '', Math.min(GUEST_LIMIT, 1 + w.tables.reduce((n, t) => n + t.capacity, 0) - guests.length))
+  const late = draft('add', familyKey(family), '', Math.min(GUEST_LIMIT, 1 + capacity(w.tables) - guests.length))
   const friends = guests.flatMap(g => guests.filter(o => a[g.id] !== a[o.id] &&
     (g.links.includes(o.id) || (g.tags.includes('college') && o.tags.includes('college'))))
     .map(o => [g, o]))

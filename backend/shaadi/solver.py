@@ -6,8 +6,8 @@ mobility needs at a step-free table, and every approved rule.
 Preferences in the individual seat model, strongest first:
   1. move the fewest existing guests      (skipped on the first plan)
   2. keep each family at one table        (as few tables as possible)
-  3. place elders well     near the entrance, away from the speakers
-  4. place infants well    away from the speakers, stroller space
+  3. place elders well     near the entrance, away from the dance floor and speakers
+  4. place infants well    away from the dance floor and speakers, stroller space
   5. place children well   near food, away from the hot counter
   6. seat guests who share a tag together
 
@@ -75,6 +75,23 @@ def precheck(guests: list[Guest], tables: list[Table]) -> Clash | None:
         return Clash("step_free_short",
                      f"{short} step-free seat{'s' if short > 1 else ''} short",
                      seats_short=short)
+    return None
+
+
+def _oversized_group(guests: list[Guest], tables: list[Table], rules: list[Rule]) -> Clash | None:
+    """A "seat together" rule naming more people than the largest table seats."""
+    largest = max((t.capacity for t in tables), default=0)
+    coming = {g.id for g in guests}
+    for r in _constraint_rules(rules):
+        if r.type != "together":
+            continue
+        fams = {f.casefold() for f in r.families}
+        members = {g for g in r.guests if g in coming} | {
+            g.id for g in guests if g.family.casefold() in fams}
+        if len(members) > largest:
+            return Clash("rule", f"{len(members)} guests can't share one table: a table seats "
+                                 f"{largest}. Take {len(members) - largest} out of this request: "
+                                 f"{describe(r, {g.id: g.name for g in guests})}", rule_id=r.id)
     return None
 
 
@@ -178,10 +195,10 @@ class _Model:
         for g in self.guests:
             if g.age_group == "elder":
                 terms["elders"] += bad(g, lambda t: not t.near_entrance)
-                terms["elders"] += bad(g, lambda t: t.near_speakers)
+                terms["elders"] += bad(g, lambda t: t.loud)
                 ub["elders"] += 2
             elif g.age_group == "infant":
-                terms["infants"] += bad(g, lambda t: t.near_speakers)
+                terms["infants"] += bad(g, lambda t: t.loud)
                 terms["infants"] += bad(g, lambda t: not t.stroller_space)
                 ub["infants"] += 2
             elif g.age_group == "child":
@@ -263,7 +280,7 @@ def _pack(guests: list[Guest], tables: list[Table]) -> dict[str, int]:
                 def priority(t):
                     return (t.id not in placed, -min(free[t.id], len(pending)),
                             "elder" in ages and not t.near_entrance,
-                            bool(ages & {"elder", "infant"}) and t.near_speakers,
+                            bool(ages & {"elder", "infant"}) and t.loud,
                             "infant" in ages and not t.stroller_space,
                             "child" in ages and (not t.near_food or t.near_hot_counter),
                             -len(shared & tags[t.id]), free[t.id], t.id)
@@ -402,7 +419,7 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
     start = time.monotonic()
     guests = [g for g in guests if g.status == "coming"]
 
-    clash = precheck(guests, tables)
+    clash = precheck(guests, tables) or _oversized_group(guests, tables, rules)
     if clash:
         return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
 

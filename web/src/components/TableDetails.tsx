@@ -1,9 +1,8 @@
 import { Accessibility, ArrowLeftRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { Guest, Table } from '../types'
-import { SEAT_WORDS } from '../seating'
+import { seatColor, SEAT_WORDS } from '../seating'
 import { groupOf } from '../people'
 import { Avatar } from './Avatar'
-import { seatColor } from '../seating'
 
 export function TableDetails({ table, tables, seated, matches, sample, ages, select, open, swap, source }: {
   table: Table; tables: Table[]; seated: Guest[]; matches: Set<string>; sample: boolean; ages: boolean
@@ -11,7 +10,8 @@ export function TableDetails({ table, tables, seated, matches, sample, ages, sel
   swap: (g: Guest) => void; source?: Guest
 }) {
   const features = [table.step_free && 'Step-free', table.near_entrance && 'Entrance', table.near_food && 'Buffet',
-    table.near_hot_counter && 'Hot counter', table.near_speakers && 'Speakers', table.stroller_space && 'Stroller space']
+    table.near_hot_counter && 'Hot counter', table.near_dance_floor && 'Next to the dance floor',
+    table.near_speakers && 'Speakers', table.stroller_space && 'Stroller space']
     .filter(Boolean)
   const same = seated.some(g => g.id === source?.id)
   return <section className="table-details" aria-labelledby="table-details-title">

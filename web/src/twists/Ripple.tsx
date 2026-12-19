@@ -1,13 +1,21 @@
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole, RotateCcw, Ticket } from 'lucide-react'
+import { freeSeats, sideOf } from '../seating'
 import { Avatar } from '../components/Avatar'
 import type { Guest, Table, WeddingView } from '../types'
 
 interface Change { guest: Guest; from?: number; to?: number; reason: string }
+const walls = {
+  left: { x: 16, y: 218, angle: -90 },
+  right: { x: 738, y: 218, angle: 90 },
+  back: { x: 377, y: 423, angle: 0 },
+}
+
 function point(tables: Table[], id?: number) {
-  if (!id) return { x: 16, y: 234 }
+  if (!id) return walls[sideOf(tables, 'near_entrance') ?? 'left']
   const t = tables[id - 1]
-  return { x: 76 + (t.col - 1) * 86, y: 74 + (t.row - 1) * 80 }
+  const { row: rows, col: cols } = tables[tables.length - 1]
+  return { x: 35 + (t.col - .5) * 684 / cols, y: 30 + (t.row - .5) * 380 / rows }
 }
 
 function route(tables: Table[], { from, to }: Change) {
@@ -35,6 +43,10 @@ function Routes({ wedding: w, items, before, held }: {
   wedding: WeddingView; items: Change[]; before: boolean; held: string[]
 }) {
   const assignment = before ? w.previous_assignment! : w.plan.assignment
+  const { row: rows, col: cols } = w.tables[w.tables.length - 1]
+  const scale = Math.min(1, 5 / rows, 8 / cols)
+  const entrance = walls[sideOf(w.tables, 'near_entrance') ?? 'left']
+  const buffet = walls[sideOf(w.tables, 'near_food') ?? 'right']
   const paths = [...new Map(items.map(c => [route(w.tables, c), c]))]
   const occupied = Object.values(assignment)
   const animated = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -42,8 +54,8 @@ function Routes({ wedding: w, items, before, held }: {
     aria-label={(before ? 'Previous' : 'Proposed') + ' seating by table. Guest changes listed below.'}>
     <text x="377" y="17">MANDAP</text>
     <path d="M272 12H332M422 12H482" stroke="#535066"/>
-    <text transform="translate(16 234) rotate(-90)">ENTRY</text>
-    <text transform="translate(738 234) rotate(90)">BUFFET</text>
+    <text transform={`translate(${entrance.x} ${entrance.y}) rotate(${entrance.angle})`}>ENTRY</text>
+    <text transform={`translate(${buffet.x} ${buffet.y}) rotate(${buffet.angle})`}>BUFFET</text>
     {!before && paths.map(([d,c]) => <path key={d} d={d} fill="none" stroke={tone(c)}
       strokeWidth="2.5" opacity=".85" strokeDasharray="5 4" />)}
     {w.tables.map(t => {
@@ -52,7 +64,7 @@ function Routes({ wedding: w, items, before, held }: {
       const change = items.find(c => c.from === t.id || c.to === t.id)
       const pinned = held.some(id => assignment[id] === t.id)
       const hue = change ? tone(change) : pinned ? '#baa2ff' : 'var(--muted)'
-      return <g key={t.id} transform={'translate(' + x + ' ' + y + ')'}>
+      return <g key={t.id} transform={`translate(${x} ${y}) scale(${scale})`}>
         <circle r="36" fill="var(--surface)" />
         <circle r="24" fill={hue} fillOpacity={change || pinned ? .24 : .1} stroke={hue} strokeOpacity=".7" />
         <text className="route-id" y="5" style={{ fill: change ? hue : 'var(--text)' }}>{t.id}</text>
@@ -84,7 +96,7 @@ export function Ripple({ wedding: w, protect, pass }: {
       <div><h2>{previous ? 'The ripple effect' : 'Current seating'}</h2>
         <p>{before && previous ? Object.keys(previous).length + ' originally seated' :
           (previous ? unchanged + ' stay put' : unchanged + ' seated') + ' · ' +
-          (w.tables.length * 10 - Object.keys(plan.assignment).length) + ' free seats'}</p></div>
+          freeSeats(w.tables, Object.keys(plan.assignment).length)}</p></div>
       {previous && <div className="segment">
         <button aria-pressed={before} onClick={() => setBefore(true)}>Before</button>
         <button aria-pressed={!before} onClick={() => setBefore(false)}>After</button>

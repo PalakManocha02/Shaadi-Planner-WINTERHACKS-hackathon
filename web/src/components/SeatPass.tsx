@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download } from 'lucide-react'
+import { sideOf } from '../seating'
 import { Dialog } from './Dialog'
 import type { Guest, Table, WeddingView } from '../types'
 
@@ -83,26 +84,31 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
   for (const x of [0, 540]) dot(x, 391, 21, ink)
   type('M A N D A P', 422, 13)
   const { row: rows, col: cols } = tables[tables.length - 1]
+  const marker = Math.min(1, 5 / rows, 9 / cols)
   for (const t of tables) {
     const x = 270 + (t.col - (cols + 1) / 2) * (390 / cols), y = 536 + (t.row - (rows + 1) / 2) * (190 / rows)
     const target = table.id === t.id
-    if (target) flower(x, y, .91)
-    else dot(x, y, 17, ink + '1a')
-    if (target) dot(x, y, 16, ink)
-    ctx.font = '700 14px "DM Sans Variable", sans-serif'
+    if (target) flower(x, y, .91 * marker)
+    else dot(x, y, 17 * marker, ink + '1a')
+    if (target) dot(x, y, 16 * marker, ink)
+    ctx.font = '700 ' + Math.max(10, 14 * marker) + 'px "DM Sans Variable", sans-serif'
     ctx.fillStyle = target ? paper : ink
     ctx.fillText(String(t.id), x, y + 1)
   }
-  for (const [x, label] of [[54, 'ENTRANCE'], [486, 'BUFFET']] as const) {
+  for (const [side, label] of [[sideOf(tables, 'near_entrance'), 'ENTRANCE'], [sideOf(tables, 'near_food'), 'BUFFET']] as const) {
+    if (side === 'back') {
+      type(label, 637, 11)
+      continue
+    }
     ctx.save()
-    ctx.translate(x, 528)
-    ctx.rotate(x === 54 ? -Math.PI / 2 : Math.PI / 2)
+    ctx.translate(side === 'left' ? 54 : 486, 528)
+    ctx.rotate(side === 'left' ? -Math.PI / 2 : Math.PI / 2)
     ctx.fillStyle = ink
     ctx.font = '650 13px "DM Sans Variable", sans-serif'
     ctx.fillText(label, 0, 0)
     ctx.restore()
   }
-  type('SEAT PASS     /     PLAN ' + String(version).padStart(2, '0'), 651, 13, false, accent)
+  type('SEAT PASS     /     PLAN ' + String(version).padStart(2, '0'), 657, 13, false, accent)
 }
 
 export function SeatPass({ wedding, guest, title, date, close }: {

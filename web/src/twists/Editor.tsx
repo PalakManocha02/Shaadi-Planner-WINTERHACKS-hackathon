@@ -1,7 +1,8 @@
 import { GUEST_LIMIT } from '../seating'
 import { LockKeyhole, Plus, Trash2, X } from 'lucide-react'
 import type { Guest, RuleType, WeddingView } from '../types'
-import { activeRules, describe, draft, familyKey, pair, type Draft } from './scenarios'
+import { tagName } from '../people'
+import { activeRules, describe, draft, familyKey, pair, tagKey, tagged, type Draft } from './scenarios'
 
 const kinds: Record<RuleType, string> = {
   together: 'Sit together', apart: 'Keep apart', near: 'Seat near', add: 'Extra guests', cancel: 'Cancel RSVP',
@@ -18,8 +19,10 @@ function Target({ label, value, families, choices, guests, wedding, onChange }: 
     list.push(g.family)
     groups.set(key, list)
   }
+  const tags = [...new Set(guests.flatMap(g => g.tags))].sort()
   const options = [
     ...[...groups.values()].map(list => ({ id: familyKey(list[0]), label: list[0] + ' family (' + list.length + ')' })),
+    ...families ? [] : tags.map(t => ({ id: tagKey(t), label: 'Everyone tagged ' + tagName(t) + ' (' + tagged(guests, t).length + ')' })),
     ...families ? [] : guests.map(g => ({ id: g.id, label: g.name + ' · Table ' + wedding.plan.assignment[g.id] })),
   ]
   const ambiguous = choices && choices.length > 1 && !value
@@ -31,7 +34,9 @@ function Target({ label, value, families, choices, guests, wedding, onChange }: 
     </optgroup>}
     <optgroup label="Families">{options.filter(o => o.id.startsWith('f:')).map(o =>
       <option key={o.id} value={o.id}>{o.label}</option>)}</optgroup>
-    {!families && <optgroup label="Guests">{options.filter(o => !o.id.startsWith('f:')).map(o =>
+    {!families && tags.length > 0 && <optgroup label="Tag groups">{options.filter(o => o.id.startsWith('t:')).map(o =>
+      <option key={o.id} value={o.id}>{o.label}</option>)}</optgroup>}
+    {!families && <optgroup label="Guests">{options.filter(o => !o.id.startsWith('f:') && !o.id.startsWith('t:')).map(o =>
       <option key={o.id} value={o.id}>{o.label}</option>)}</optgroup>}
   </select>
 }
@@ -49,6 +54,8 @@ export function RulesEditor({ wedding, guests, rules, change, release, setReleas
       return <div className="draft-row" key={i}>
         {r.source && <p className="quote">“{r.source}”</p>}
         {r.issue && <p className="error">{r.issue}</p>}
+        {r.question && r.enabled && !r.issue && (!r.first || (pair(r.type) && !r.second)) &&
+          <p className="question" role="status">{r.question}</p>}
         <div className="rule-top">
           <input type="checkbox" aria-label={'Include request ' + (i + 1)} checked={r.enabled}
             onChange={e => edit({ enabled: e.target.checked })}/>

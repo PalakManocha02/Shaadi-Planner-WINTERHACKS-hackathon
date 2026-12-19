@@ -8,7 +8,9 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
-def check(page, url):
+def check(page, url, api=None):
+    api = (api or url.rstrip("/") + "/api").rstrip("/")
+
     def button(name):
         return page.get_by_role("button", name=name, exact=True)
 
@@ -16,7 +18,7 @@ def check(page, url):
         button(name).click()
 
     def live():
-        return page.request.get(url.rstrip("/") + "/api/weddings/" + page.url.split("/")[-1]).json()
+        return page.request.get(api + "/weddings/" + page.url.split("/")[-1]).json()
 
     def preview():
         with page.expect_response("**/previews") as response:
@@ -44,15 +46,27 @@ def check(page, url):
     expect(page.get_by_role("alert")).to_contain_text("selected seats held", timeout=15000)
     click("All plot twists")
 
-    # Resolve duplicate names, and explicitly opt out of unsupported text.
+    # Resolve duplicate names: the reader asks instead of guessing, and lists
+    # requests that aren't seating changes as not handled.
     message = page.get_by_label("Family message")
     message.fill("Riya and Nani together. Make it snow.")
     click("Review requests")
+    expect(page.locator(".not-handled")).to_contain_text("Make it snow")
+    expect(page.locator(".question")).to_contain_text("Which Riya")
     expect(button("Preview changes")).to_be_disabled()
     page.get_by_label("First target 1").select_option("g25")
-    page.get_by_label("Include request 2").uncheck()
+    expect(page.locator(".question")).to_have_count(0)
     expect(button("Preview changes")).to_be_enabled()
     click("All plot twists")
+
+    # A message with no seating change says so and offers examples to try.
+    message.fill("Hello! Please book a cab for Dadi.")
+    click("Review requests")
+    expect(page.locator(".no-change")).to_contain_text("I didn't find a seating change here")
+    expect(page.locator(".no-change")).to_contain_text("book a cab")
+    page.locator(".no-change .examples button").first.click()
+    expect(message).not_to_have_value("Hello! Please book a cab for Dadi.")
+
     click("Try an example")
     click("Review requests")
     expect(page.locator(".draft-row")).to_have_count(3)
@@ -110,7 +124,7 @@ def check(page, url):
 
     # A second tab changes the wedding while we are still reviewing.
     guest = {**restored["guests"][0], "notes": "Seat pass collected"}
-    updated = page.request.post(url.rstrip("/") + "/api/weddings/" + restored["id"] + "/guests",
+    updated = page.request.post(api + "/weddings/" + restored["id"] + "/guests",
                                 data={"guest": guest, "base_version": restored["plan"]["version"]})
     assert updated.ok
     click("Apply this plan")
@@ -157,6 +171,7 @@ def check(page, url):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://localhost:5173/")
+    parser.add_argument("--api", help="API base when it is not <url>/api, e.g. the deployed API Gateway URL + /api")
     args = parser.parse_args()
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True)
@@ -164,7 +179,7 @@ if __name__ == "__main__":
         page.set_default_timeout(18000)
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        check(page, args.url)
+        check(page, args.url, args.api)
         assert not errors, errors
         browser.close()
         print("Plot twists, Small world, seat passes and photo relay passed")
