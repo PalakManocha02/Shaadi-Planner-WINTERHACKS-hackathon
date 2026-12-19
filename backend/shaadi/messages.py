@@ -84,7 +84,7 @@ def _normalise(sentence: str) -> str:
     return s.strip(" ,")
 
 
-class _Roster:
+class Roster:
     """Name lookups against the current guest list."""
 
     def __init__(self, guests: list[Guest]):
@@ -106,7 +106,8 @@ class _Roster:
 
     def find(self, label: str, family_only: bool = False) -> tuple[list[str], int | None]:
         """Candidates for a label, and a stated family size if the label had one."""
-        label = label.strip(" ,'")
+        label = " ".join(label.casefold().replace("’", "'").replace("‘", "'").split())
+        label = label.strip(" ,'\".")
         label = re.sub(r"^(?:the|all the|all|sab|saare|sare) ", "", label)
         label = re.sub(r"^" + PRONOUNS, "", label)
         stated = None
@@ -147,7 +148,7 @@ class _Roster:
         return g.name if g else option
 
 
-def _question(label: str, options: list[str], roster: _Roster) -> str:
+def _question(label: str, options: list[str], roster: Roster) -> str:
     who = label.strip().removesuffix("'s")
     if CHILD_FAMILY.match(who) or who.startswith(("bacchon", "bachchon", "kids")):
         return (f"Which family with children do you mean? {len(options)} families on the list "
@@ -159,44 +160,61 @@ def _question(label: str, options: list[str], roster: _Roster) -> str:
     return f"Which {who}: {', '.join(shown[:-1])} or {shown[-1]}?"
 
 
-def _parse(source: str, roster: _Roster) -> tuple[str, dict]:
+def make_draft(roster: "Roster", source: str, kind: str, labels: list[str], **extra) -> dict:
+    """One draft rule. Names are matched against the guest list here, never by a model:
+    two or more matches become a question, and none becomes an issue."""
+    choices, questions = [], []
+    for label in labels:
+        options, stated = roster.find(label, family_only=kind == "add")
+        if not options:
+            return {"source": source, "issue":
+                    f"I couldn't find “{label.strip()}” on the guest list. "
+                    "Check the name against your guest list."}
+        if len(options) > 1:
+            questions.append(_question(label, options, roster))
+        elif stated is not None and options[0].startswith("f:"):
+            size = roster.size[options[0][2:]]
+            if size != stated:
+                questions.append(
+                    f"The message says {stated}, but the {options[0][2:]} family has "
+                    f"{size} guest{'s' if size != 1 else ''} on the list. Which is right? "
+                    "Pick the family to confirm, or edit the request.")
+        choices.append(options)
+    result = {"source": source, "type": kind, "choices": choices, **extra}
+    if questions:
+        result["question"] = " ".join(questions)
+    return result
+
+
+TABLE_REASON = ("I can't put guests at a particular table. The seating picks tables; "
+                "I can keep guests together, apart, or near the entrance or food.")
+NOT_SEATING_REASON = "This isn't a seating change, so it was left out."
+
+
+def guard_request(source: str, normalised: str | None = None) -> tuple[str, dict] | None:
+    """Requests no reader may turn into a rule: keep-as-is, and choosing a table."""
+    s = normalised if normalised is not None else _normalise(source)
+    if re.search(r"\b(?:don't|do not|dont|mat|never) (?:cancel|remove|hatao|hatana)\b|"
+                 r"\bcancel mat\b", s):
+        return "draft", {"source": source, "issue":
+                         "This asks to keep things as they are, so there's nothing to change."}
+    if re.search(r"\btable (?:no\.? ?|number |#)?\d+\b|\b\d+ (?:number|no\.?) table\b", s):
+        return "not_handled", {"source": source, "reason": TABLE_REASON}
+    return None
+
+
+def _parse(source: str, roster: Roster) -> tuple[str, dict]:
     """Returns ("draft" | "not_handled" | "skip", payload)."""
     s = _normalise(source)
     if not s:
         return "skip", {}
 
     def draft(kind: str, *labels: str, **extra) -> tuple[str, dict]:
-        choices, questions = [], []
-        for label in labels:
-            options, stated = roster.find(label, family_only=kind == "add")
-            if not options:
-                return "draft", {"source": source, "issue":
-                                 f"I couldn't find “{label.strip()}” on the guest list. "
-                                 "Check the name against your guest list."}
-            if len(options) > 1:
-                questions.append(_question(label, options, roster))
-            elif stated is not None and options[0].startswith("f:"):
-                size = roster.size[options[0][2:]]
-                if size != stated:
-                    questions.append(
-                        f"The message says {stated}, but the {options[0][2:]} family has "
-                        f"{size} guest{'s' if size != 1 else ''} on the list. Which is right? "
-                        "Pick the family to confirm, or edit the request.")
-            choices.append(options)
-        result = {"source": source, "type": kind, "choices": choices, **extra}
-        if questions:
-            result["question"] = " ".join(questions)
-        return "draft", result
+        return "draft", make_draft(roster, source, kind, list(labels), **extra)
 
-    # Asking to keep things as they are, or for a specific table: not a rule.
-    if re.search(r"\b(?:don't|do not|dont|mat|never) (?:cancel|remove|hatao|hatana)\b|"
-                 r"\bcancel mat\b", s):
-        return "draft", {"source": source, "issue":
-                         "This asks to keep things as they are, so there's nothing to change."}
-    if re.search(r"\btable (?:no\.? ?|number |#)?\d+\b|\b\d+ (?:number|no\.?) table\b", s):
-        return "not_handled", {"source": source, "reason":
-                               "I can't put guests at a particular table. The seating picks "
-                               "tables; I can keep guests together, apart, or near the entrance or food."}
+    guard = guard_request(source, s)
+    if guard:
+        return guard
 
     # ---- cancel ----
     m = (re.fullmatch(r"(.+?) (?:isn't|aren't|is not|are not|not|won't be|will not be|wont be|"
@@ -275,10 +293,10 @@ def _parse(source: str, roster: _Roster) -> tuple[str, dict]:
                          "I couldn't work out this request. Choose an action below, or rephrase it."}
     if len(s.split()) <= 2:
         return "skip", {}
-    return "not_handled", {"source": source, "reason": "This isn't a seating change, so it was left out."}
+    return "not_handled", {"source": source, "reason": NOT_SEATING_REASON}
 
 
-def _examples(roster: _Roster) -> list[str]:
+def _examples(roster: Roster) -> list[str]:
     fams = sorted(roster.size, key=lambda f: (-roster.size[f], f))
     nick = next((g.known_as for g in roster.guests if g.known_as), None)
     if len(fams) >= 2:
@@ -292,7 +310,7 @@ SPLIT = re.compile(r"[.!?;\n]+|,\s*(?:and|aur|also)\s+|\s+(?:and also|aur phir|a
 
 
 def read_local(wedding: Wedding, text: str) -> dict:
-    roster = _Roster(wedding.coming())
+    roster = Roster(wedding.coming())
     drafts, not_handled = [], []
     for sentence in SPLIT.split(text):
         if not sentence.strip():
@@ -302,7 +320,12 @@ def read_local(wedding: Wedding, text: str) -> dict:
             drafts.append(payload)
         elif kind == "not_handled":
             not_handled.append(payload)
-    result: dict = {"drafts": drafts, "not_handled": not_handled, "no_change": not drafts}
+    return finish(roster, drafts, not_handled, "phrasebook")
+
+
+def finish(roster: "Roster", drafts: list[dict], not_handled: list[dict], reader: str) -> dict:
+    result: dict = {"drafts": drafts, "not_handled": not_handled, "no_change": not drafts,
+                    "reader": reader}
     if not drafts:
         result["examples"] = _examples(roster)
     return result

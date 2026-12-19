@@ -69,6 +69,13 @@ export interface MessageReading {
   not_handled?: NotHandled[]
   no_change?: boolean
   examples?: string[]
+  /** "bedrock" (Strands + Amazon Nova) or "phrasebook" (offline). */
+  reader?: 'bedrock' | 'phrasebook'
+  /** Set when Bedrock was unavailable and the phrasebook answered instead. */
+  fallback?: string
+  /** Set when the model's reply wasn't in the rules format, even after a retry. */
+  unreadable?: boolean
+  error?: string
 }
 
 export interface Plan {

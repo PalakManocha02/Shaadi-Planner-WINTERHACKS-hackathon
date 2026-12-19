@@ -69,7 +69,7 @@ export function activeRules(w: WeddingView) {
   return w.rules.filter(r => r.status === 'approved' && r.type !== 'add' && r.type !== 'cancel')
 }
 
-export interface Scenario { title: string; caption: string; rules: Draft[]; notHandled?: NotHandled[] }
+export interface Scenario { title: string; caption: string; rules: Draft[]; notHandled?: NotHandled[]; readBy?: string }
 
 export function stories(w: WeddingView, guests: Guest[]): Scenario[] {
   const a = w.plan.assignment

@@ -170,3 +170,4 @@
 .twists .no-change p { margin: 0 0 6px }
 .twists .examples { list-style: none; padding: 0 !important; display: grid; gap: 4px }
 .twists .examples button { text-align: left; white-space: normal }
+.twists .read-by { font-size: 14px; opacity: .8; margin: 0 0 8px }

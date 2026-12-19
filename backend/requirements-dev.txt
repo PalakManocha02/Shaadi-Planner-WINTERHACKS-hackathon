@@ -1,2 +1,4 @@
 -r requirements.txt
 pytest>=8
+# lets boto3 use credentials from `aws login` on a laptop (Lambda uses its role instead)
+botocore[crt]>=1.45
