@@ -17,9 +17,11 @@ if os.environ.get("SHAADI_READER", "bedrock") == "phrasebook":
     READER = read_local
 else:
     from shaadi.agent import read_bedrock as READER
+from shaadi.hall_agent import read_hall_photos
 
 STORE = MemoryStore()
 MAX_BODY = 200_000
+MAX_PHOTO_BODY = 6_000_000  # up to four resized hall photos
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -41,7 +43,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _route(self, method: str):
         length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY:
+        path = self.path.split("?")[0]
+        if length > (MAX_PHOTO_BODY if path.rstrip('/').endswith('/halls/read') else MAX_BODY):
             return self._send(413, {"error": "That file is too large."})
         body = None
         if length:
@@ -49,7 +52,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(length))
             except json.JSONDecodeError:
                 return self._send(400, {"error": "The request wasn't valid JSON."})
-        status, payload = handle(method, self.path.split("?")[0], body, STORE, reader=READER)
+        status, payload = handle(method, self.path.split("?")[0], body, STORE, reader=READER,
+                                 hall_reader=read_hall_photos)
         self._send(status, payload)
 
     def do_GET(self):

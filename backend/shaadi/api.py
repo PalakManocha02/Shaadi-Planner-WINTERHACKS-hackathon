@@ -23,7 +23,7 @@ from threading import Lock
 from typing import Any, Callable, Protocol
 
 from .guests_csv import parse_guest_csv
-from .hall import NEAR_DANCE_FLOOR
+from .hall import NEAR_DANCE_FLOOR, build_hall, parse_hall
 from .models import AGE_GROUPS, HALL_COLUMNS, HALL_ROWS, MAX_GUESTS, Guest, Rule, Table
 from .wedding import Move, NoPlan, Plan, StalePlan, Wedding
 
@@ -137,8 +137,17 @@ def _err(status: int, message: str, **extra) -> tuple[int, dict]:
 
 
 def create_wedding(body: dict, store: Store) -> tuple[int, dict]:
+    tables = None
+    if body.get("hall") is not None:
+        spec, reason = parse_hall(body["hall"])
+        if reason:
+            return _err(400, reason)
+        tables = build_hall(spec)
     if body.get("sample"):
-        w = Wedding.create_sample()
+        try:
+            w = Wedding.create_sample(tables)
+        except NoPlan as e:
+            return _err(422, e.clash.message, clash=asdict(e.clash))
         store.put(w)
         return 201, {**public_view(w), "warnings": []}
 
@@ -152,7 +161,7 @@ def create_wedding(body: dict, store: Store) -> tuple[int, dict]:
         return _err(400, "Some rows need fixing before the list can load. Nothing was loaded.",
                     rows=[{"line": e.line, "reason": e.reason} for e in parsed.errors])
     try:
-        w = Wedding.create(parsed.guests)
+        w = Wedding.create(parsed.guests, tables=tables)
     except NoPlan as e:
         return _err(422, e.clash.message, clash=asdict(e.clash))
     store.put(w)
@@ -297,8 +306,37 @@ def make_plan(w: Wedding, body: dict, store: Store, action: str) -> tuple[int, d
 ROUTE = re.compile(r"^/(?:api/)?weddings(?:/([A-Za-z0-9_-]{10,64})(?:/(messages|plans|guests|previews|apply|undo))?)?/?$")
 
 
+def preview_hall(body: dict) -> tuple[int, dict]:
+    spec, reason = parse_hall(body.get("hall"))
+    if reason:
+        return _err(400, reason)
+    tables = build_hall(spec)
+    return 200, {"tables": [t.to_dict() for t in tables], "seats": sum(t.capacity for t in tables)}
+
+
+def read_hall(body: dict, hall_reader: Callable | None) -> tuple[int, dict]:
+    from .hall_agent import decode_photos
+    photos, reason = decode_photos(body.get("photos"))
+    if reason:
+        return _err(400, reason)
+    if hall_reader is None:
+        return _err(503, "Reading photos needs AWS Bedrock. Describe the hall below instead.")
+    result = hall_reader(photos)
+    if "error" in result:
+        return _err(503, result["error"])
+    return 200, result
+
+
+HALL_ROUTE = re.compile(r"^/(?:api/)?halls/(preview|read)/?$")
+
+
 def handle(method: str, path: str, body: dict | None, store: Store,
-           reader: Callable | None = None) -> tuple[int, dict]:
+           reader: Callable | None = None, hall_reader: Callable | None = None) -> tuple[int, dict]:
+    hall = HALL_ROUTE.match(path)
+    if hall:
+        if method != "POST":
+            return _err(405, "Method not allowed.")
+        return preview_hall(body or {}) if hall.group(1) == "preview" else read_hall(body or {}, hall_reader)
     m = ROUTE.match(path)
     if not m:
         return _err(404, "Not found.")

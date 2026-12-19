@@ -3,13 +3,15 @@ import { GUEST_LIMIT } from '../seating'
 import { ApiError, api, type ApiErrorBody } from '../api'
 import { Notice } from '../components/Notice'
 import { Dialog } from '../components/Dialog'
+import { HallSetup } from '../components/HallSetup'
 import { FileUp } from 'lucide-react'
-import type { WeddingView } from '../types'
+import type { HallSpec, WeddingView } from '../types'
 
 export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView) => void; close?: () => void; reason?: string }) {
   const [busy, setBusy] = useState<null | 'sample' | 'upload'>(null)
   const [problem, setProblem] = useState<ApiErrorBody | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [hall, setHall] = useState<HallSpec | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   async function run(kind: 'sample' | 'upload', job: () => Promise<WeddingView>) {
@@ -30,19 +32,20 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
       setProblem({ error: `“${file.name}” isn't a CSV file. Save your guest list as CSV and try again.` })
       return
     }
-    run('upload', async () => api.upload(await file.text()))
+    run('upload', async () => api.upload(await file.text(), hall ?? undefined))
   }
 
   return (
     <Dialog title="Open a wedding" busy={!!busy} onClose={close}>
       {reason && <p className="error" role="alert">{reason}</p>}
+      <HallSetup hall={hall} onChange={setHall} disabled={!!busy} />
       <div className="start-grid">
         <section className="card stack" aria-labelledby="sample-title">
           <h3 id="sample-title">Sample wedding</h3>
           <p>Explore a fresh copy of the {GUEST_LIMIT}-guest wedding.</p>
           <div>
             <button type="button" className="quiet" disabled={busy !== null}
-              onClick={() => run('sample', api.openSample)}>
+              onClick={() => run('sample', () => api.openSample(hall ?? undefined))}>
               {busy === 'sample' ? 'Opening the hall…' : 'Open the sample wedding'}
             </button>
           </div>
@@ -74,7 +77,7 @@ export function StartScreen({ onOpen, close, reason }: { onOpen: (w: WeddingView
       <div aria-live="polite">
         {problem && (
           <Notice title={problem.rows ? 'Some rows need fixing' :
-            problem.too_many ? 'This list is too long' : "The list didn't load"}>
+            problem.too_many ? 'This list is too long' : problem.clash ? "The guests don't fit this hall" : "The list didn't load"}>
             <p>{problem.too_many ? problem.error + ' Nothing was loaded.' : problem.error}</p>
             {problem.rows && (
               <ul>

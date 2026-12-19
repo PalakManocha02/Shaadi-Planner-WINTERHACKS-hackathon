@@ -74,8 +74,9 @@ class Wedding:
     sample: bool = False
 
     @classmethod
-    def create(cls, guests: list[Guest], time_limit: float = DEFAULT_TIME_LIMIT) -> "Wedding":
-        w = cls(new_wedding_id(), guests, preset_hall())
+    def create(cls, guests: list[Guest], time_limit: float = DEFAULT_TIME_LIMIT,
+               tables: list[Table] | None = None, sample: bool = False) -> "Wedding":
+        w = cls(new_wedding_id(), guests, tables or preset_hall(), sample=sample)
         result = solve(guests, w.tables, [], None, time_limit)
         if not result.ok:
             raise NoPlan(result.clash)  # type: ignore[arg-type]
@@ -84,12 +85,15 @@ class Wedding:
         return w
 
     @classmethod
-    def create_sample(cls) -> "Wedding":
-        """The sample wedding, with its frozen first plan (same hall on every visit)."""
+    def create_sample(cls, tables: list[Table] | None = None) -> "Wedding":
+        """The sample wedding, with its frozen first plan in the standard hall.
+        In a custom hall the solver seats the sample guests afresh."""
         from .guests_csv import parse_guest_csv
         from .sample import sample_csv, sample_plan, sample_profiles
         guests = parse_guest_csv(sample_csv()).guests
         sample_profiles(guests)
+        if tables is not None:
+            return cls.create(guests, tables=tables, sample=True)
         w = cls(new_wedding_id(), guests, preset_hall(), sample=True)
         assignment = sample_plan()
         assert set(assignment) == {g.id for g in guests}, "sample plan is out of date"
