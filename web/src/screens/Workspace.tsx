@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Armchair, Check, ChevronDown, ChevronsUpDown, FileUp, Hash, List, Menu, Network,
+import { Armchair, Check, ChevronDown, ChevronsUpDown, Clapperboard, FileUp, Hash, List, Menu, Network,
   PanelLeft, Plus, Search, Settings2, Users, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
@@ -10,10 +10,12 @@ import type { WeddingView } from '../types'
 import { GuestForm, Profile } from './Profile'
 import { StartScreen } from './StartScreen'
 import { GuestList, Seating } from './Views'
+import { Twists } from '../twists/Twists'
 import './screens.css'
 
 const tabs = [
   ['graph', 'Graph view', Network], ['list', 'Guest list', List], ['map', 'Seating map', Armchair],
+  ['twists', 'Plot twists', Clapperboard],
 ] as const
 type View = typeof tabs[number][0]
 type Modal = 'import' | 'settings' | 'edit' | 'new' | null
@@ -76,6 +78,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   }, [modal, selected])
 
   function filter(nextGroup = '', nextTag = '') {
+    if (view === 'twists' && (nextGroup || nextTag)) setView('graph')
     setGroup(nextGroup)
     setTag(nextTag)
     setTable(null)
@@ -137,7 +140,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu /></button>
         {collapsed && <button className="icon desktop" aria-label="Open sidebar" onClick={() => setCollapsed(false)}><PanelLeft /></button>}
         <nav aria-label="Workspace views">
-          {tabs.map(([id, label, Icon]) => <button key={id} aria-label={label} aria-pressed={view === id} onClick={() => setView(id)}>
+          {tabs.map(([id, label, Icon]) => <button key={id} className={'nav-' + id} title={label} aria-label={label} aria-pressed={view === id}
+            onClick={() => { if (id === 'twists') filter(); setView(id) }}>
             <Icon /><span>{label}</span></button>)}
         </nav>
         <div className="spacer" />
@@ -167,6 +171,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           selected={selected} onOpen={open} expanded={expanded} onExpand={() => setExpanded(!expanded)} />}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
         {view === 'map' && <Seating wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable} />}
+        {view === 'twists' && <Twists wedding={wedding} guests={guests} pass={open}
+          onUpdate={w => { onUpdate(w); filter() }} />}
         {(group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
         {message && <div className="toast" role="status">{message}<button className="icon" aria-label="Dismiss" onClick={() => setMessage('')}><X /></button></div>}
       </div>

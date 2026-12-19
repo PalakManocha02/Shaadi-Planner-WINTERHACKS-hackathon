@@ -50,11 +50,23 @@ export interface Move {
   reason: string
 }
 
+export type Request = Pick<Rule, 'type' | 'guests' | 'families' | 'zone' | 'count'>
+export interface Suggestion {
+  source: string
+  issue?: string
+  choices?: string[][]
+  type?: RuleType
+  zone?: Rule['zone']
+  count?: number
+}
+
 export interface Plan {
   version: number
   assignment: Record<string, number>
   moves: Move[]
   rules_applied: string[]
+  protected: string[]
+  released: string[]
   cancelled: string[]
   added: string[]
   optimal: boolean
@@ -69,7 +81,13 @@ export interface WeddingView {
   tables: Table[]
   rules: Rule[]
   plan: Plan
+  previous_assignment: Record<string, number> | null
   warnings?: string[]
+}
+
+export interface Preview {
+  token: string
+  wedding: WeddingView
 }
 
 export interface Clash {
