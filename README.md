@@ -11,33 +11,35 @@ into seating rules for the planner to review.
 Once the planner approves the rules, the solver updates the seating or explains
 why the changes won't fit.
 
-The app opens **Grandmaster Hall**, a fictional wedding concept using the names
-**Gukesh & Kata Karácsonyi**. The 400 invented guests include chess clubs
-from Chennai and Budapest. No real wedding is implied. The graph, guest list, hall and
+The app opens **Aanya & Vihaan**'s sample wedding with 400 fictional guests.
+The graph, guest list, hall and
 **Plot twists** share the same guest profiles and seating plan. An offline
 phrasebook turns short English and Hinglish requests into editable suggestions.
 The seating solver runs locally. No model key is required.
 
 > **Every guest in this repo is invented.** Please don't upload real guest data.
 
-## Read the seating board
+## Read the seating plan
 
-[Open the printable sample plan](docs/grandmaster-hall.pdf) or start the app
-to explore 40 tables of ten. The hall uses eight chess files and five ranks.
-The mandap faces rank 5. Column A is step-free by the entrance, and column H
-is by the buffet. **A5** is Table 1 and **H1** is Table 40. The dots represent
-people at a table. Their order is for display only.
+[Open the printable sample plan](docs/seating-plan.pdf) or start the app to
+explore 40 tables of ten. Tables are numbered left to right starting at the
+mandap. The leftmost tables are step-free by the entrance. Food is on the right.
+The colored seats show who is at each table. Their order is for display only.
 
-- Search by name, table number or square with Ctrl+K or Cmd+K. Use the
-  arrow keys on the board and press Enter to inspect a table.
-- Color seats by group or age. Filter for **Chennai**, **Budapest** or
-  **Chess club** to see where visiting families sit.
+- Choose **Seating plan**, **Guest list**, **Guest graph**, **Plot twists** or
+  **Photo relay** in the sidebar. On phones, open the menu at the top left.
+- The app starts with your device's color scheme. Pick **Light** or **Dark**
+  in the sidebar to save a preference in this browser.
+- Search by name or table number with Ctrl+K or Cmd+K. Try **Table 40**.
+  Use the arrow keys on the map and press Enter to inspect a table.
+- Use **Guest groups** or **Tags** in the top bar to highlight a group or
+  event such as **Sangeet**. Choose **Age groups** below the map to see ages.
 - To exchange two seats, use the swap arrows beside a guest, pick another
   table and choose the second guest with the same arrows. Review the two
   destinations and confirm. Only those two people move. A swap must keep
   every approved rule and every step-free requirement. **Undo swap**
   restores the original positions until the next edit.
-- **Print plan** includes the whole board and a table-by-table guest directory.
+- **Print plan** includes the whole map and a table-by-table guest directory.
   The printout includes names. Keep it with the planning team and send each
   guest their own seat pass. The sample fills the room, so an extra arrival
   requires a cancellation in the same rehearsal or an earlier one.
@@ -70,7 +72,7 @@ invalidates older previews. Reload the wedding to start from the latest plan.
 
 ## Explore a wedding
 
-- **Graph view** opens in 3D. Drag to rotate, Shift-drag to pan and scroll or
+- **Guest graph** opens in 3D. Drag to rotate, Shift-drag to pan and scroll or
   pinch to zoom. Choose 2D to pan without rotating. The graph also accepts
   arrow keys, plus, minus and Home. Use the sliders to hide labels or photos.
 - **Small world** traces the shortest path between two visible guests using
@@ -81,13 +83,13 @@ invalidates older previews. Reload the wedding to start from the latest plan.
 - **Guest list** sorts by name, group, family, age or table. Use Ctrl+K or
   Cmd+K in any view to find a guest by name, nickname, family, group or tag.
   Searching for **Nani** opens Kamla Sharma's profile.
-- **Seating board** starts in 2D. Switch to 3D to rotate and tilt the
-  hall. Three.js and the graph load on demand. The 2D board uses SVG.
-- **Photo relay** on the map pairs occupied tables for group-photo prompts.
+- **Seating plan** starts in 2D. Switch to 3D to rotate and tilt the
+  hall. Three.js and the graph load on demand. The 2D map uses native buttons.
+- **Photo relay** pairs occupied tables for group-photo prompts.
   Each table hands off to the next. Progress stays in this browser while the
   same tables are occupied. Use your own camera. The app stores no photos.
 - **Seat pass** on a profile creates a 1080 × 1400 PNG in three colorways.
-  The guest gets a square, table number, directions and a hall map. Notes, other
+  The guest gets a table number, directions and a hall map. Notes, other
   guests, seating rules and the editable wedding link stay off the pass.
   Reissue passes to guests who move after a seating change.
 - **Add guest** or open a profile and choose **Edit guest**. Type a group
