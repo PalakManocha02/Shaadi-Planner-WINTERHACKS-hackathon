@@ -19,7 +19,7 @@ export function tagName(value: string) {
   return value === 'vip' ? 'VIP' : value.charAt(0).toUpperCase() + value.slice(1)
 }
 
-export const sampleTitle = 'Gukesh & Kata Karácsonyi'
+export const sampleTitle = 'Kavin Raghavan & Lilla Fodor'
 
 export function monogram(title: string) {
   return title.split('&').slice(0, 2).map(name => name.trim().charAt(0)).join('').toUpperCase()

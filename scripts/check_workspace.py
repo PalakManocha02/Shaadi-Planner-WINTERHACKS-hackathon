@@ -47,7 +47,7 @@ def check(page, url):
     page.goto(url)
     stats = page.locator(".stats")
     expect(stats).to_contain_text("400 guests")
-    expect(page.locator(".board-heading h1")).to_have_text("Gukesh & Kata Karácsonyi")
+    expect(page.locator(".board-heading h1")).to_have_text("Kavin Raghavan & Lilla Fodor")
     expect(page.locator(".hall-edition")).to_contain_text("Fictional wedding")
     expect(page.locator(".board .occupied")).to_have_count(400)
     expect(page.locator(".board .hall-table")).to_have_count(40)
