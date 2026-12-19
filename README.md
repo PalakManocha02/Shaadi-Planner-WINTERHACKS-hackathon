@@ -1,105 +1,187 @@
-# Shaadi Planner
+<p align="center">
+  <img src="docs/readme/banner.svg" alt="Shaadi Planner: last-minute wedding changes, the fewest guests moved" width="100%">
+</p>
 
-**WinterHacks hackathon · version 1**
+<p align="center">
+  <a href="https://main.d1zz54rx9mnj6.amplifyapp.com"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open%20the%20app-a088ff?style=for-the-badge"></a>
+  <img alt="Amazon Nova on Bedrock" src="https://img.shields.io/badge/Amazon%20Nova-Bedrock-ff9900?style=for-the-badge&logo=amazonwebservices&logoColor=white">
+  <img alt="OR-Tools CP-SAT" src="https://img.shields.io/badge/OR--Tools-CP--SAT-4285f4?style=for-the-badge&logo=google&logoColor=white">
+  <img alt="React and Three.js" src="https://img.shields.io/badge/React-Three.js-61dafb?style=for-the-badge&logo=react&logoColor=black">
+</p>
 
-Shaadi Planner helps wedding planners handle last-minute changes while moving
-as few guests as possible. The goal is to turn a family message like this one
-into seating rules for the planner to review.
+<p align="center">
+  <b>WinterHacks hackathon · version 1</b><br>
+  <a href="#-try-it-in-a-minute">Try it</a> ·
+  <a href="#-what-it-does">Features</a> ·
+  <a href="#-how-it-works">How it works</a> ·
+  <a href="#-run-it-locally">Run locally</a> ·
+  <a href="#%EF%B8%8F-deploy-to-aws">Deploy</a> ·
+  <a href="#-progress">Progress</a>
+</p>
 
-> “Chachaji’s family of 6 isn’t coming. Mehra ji ke saath 5 log aur aa rahe hain. And please keep the Sharmas away from the Vermas.”
+---
 
-Once the planner approves the rules, the solver updates the seating or explains
-why the changes won't fit.
+It's the evening before the wedding. Every seat is planned, and then the family
+group chat lights up:
 
-The app opens the invented wedding of **Aanya & Vihaan**: 400 invented guests at
-40 tables, including out-of-town families from Chennai and Lucknow. No real
-wedding is implied. The graph, guest list, hall and
-**Plot twists** share the same guest profiles and seating plan. Amazon Nova on AWS
-Bedrock turns English and Hinglish messages into editable suggestions, with an
-offline phrasebook as the fallback.
+> 💬 *“Chachaji’s family of 6 isn’t coming. Mehra ji ke saath 5 log aur aa rahe hain. And please keep the Sharmas away from the Vermas.”*
 
-**Live on AWS:** [main.d1zz54rx9mnj6.amplifyapp.com](https://main.d1zz54rx9mnj6.amplifyapp.com).
-The web app is hosted on Amplify. The API runs on API Gateway and Lambda, with
-the OR-Tools solver in a container image. Weddings are stored in DynamoDB, and
-messages are read by Amazon Nova on Bedrock, all in ap-south-1 (Mumbai). The
-first request after the app has been idle takes about 10 seconds while Lambda
-starts up.
+**Shaadi Planner** turns that message into seating rules you can check, then
+re-seats the hall **moving as few guests as possible**. If the changes can't
+fit, it says why ("3 seats short") and leaves the current plan as it is.
 
-> **Every guest in this repo is invented.** Please don't upload real guest data.
+| 🧠 AI reads, you approve | 🧮 Solver decides | 🗺️ See the whole hall |
+|---|---|---|
+| Amazon Nova splits English, Hinglish or mixed messages into rules, each shown next to the words it came from. It asks when a name is unclear and never guesses. | OR-Tools CP-SAT never breaks a table limit, a step-free need or an approved rule, then moves the fewest guests. | A 2D or 3D hall map with seats coloured by guest group. Elders, children and infants are marked on their seats, so colour is never the only signal. |
 
-## Read the seating map
+> [!NOTE]
+> The demo wedding of **Aanya & Vihaan** has **400 invented guests** at 40 tables. No real wedding is implied. Please don't upload real guest data.
 
-Open **Seating map** to explore 40 round tables of ten in five rows of eight.
-The stage is at the front, with the **dance floor** directly in front of it,
-next to tables 3 to 6. The entrance and the step-free tables are on the left,
-and food is on the right. Seats show who sits there by shade and by an inner
-mark (elder, adult, child, infant or free), never by colour alone.
+## 🚀 Try it in a minute
 
-- Elders and infants are seated away from the dance floor and its speakers.
-  The solver treats those tables as a poor fit for them, and the sample plan
-  keeps them elsewhere.
-- Search by name or table number with Ctrl+K or Cmd+K. Choose a table to see
-  its guests; the arrows in the panel step through the tables.
-- To exchange two seats, use the swap arrows beside a guest, pick another
-  table and choose the second guest with the same arrows. Review the two
-  destinations and confirm. Only those two people move. A swap must keep
-  every approved rule and every step-free requirement. **Undo swap**
-  restores the original positions until the next edit.
-- **Print** includes the hall map and a table-by-table guest directory.
-  The printout includes names. Keep it with the planning team and send each
-  guest their own seat pass. The sample fills the room, so an extra arrival
-  requires a cancellation in the same rehearsal or an earlier one.
+**Live on AWS → [main.d1zz54rx9mnj6.amplifyapp.com](https://main.d1zz54rx9mnj6.amplifyapp.com)**
+(after the app has been idle, the first request takes about 10 seconds while Lambda starts)
 
-## Try a last-minute change
+1. Open **Plot twists → From the family chat → Try an example → Review requests**.
+2. Look over the three rules Amazon Nova found, then press **Preview changes**.
+3. See who moved and why, then choose **Apply this plan**.
 
-1. Open **Plot twists → Baraat remix → Preview changes**. Six guests cancel,
-   five arrive and two families need separate tables. The preview seats 399
-   guests and moves five. The live plan stays put.
-2. Pick a name to trace their move. Use the lock beside a moving guest to
-   keep their current table for this change. Compare **Take A** and **Take B**,
-   then choose **Apply this plan** to save the exact seating on screen.
-3. Open a ticket beside a guest to download their seat pass. **Last change →
-   Undo change** restores the previous guest list, rules and tables until
-   another change or profile save supersedes it.
+## ✨ What it does
 
-Try **The last auto** to see what happens one seat over capacity. Or use
-**Custom twist** to add requests, protect a whole table or release a rule.
-Seat holds apply to a single change. Approved together, apart and location
-rules remain active until released under **House rules**.
+### Family message → rules → new seating
 
-In **From the family chat**, paste a message in English, Hinglish or a mix,
-such as “Riya wants to sit with her college friends” or “Bacchon wali family
-ko khane ke paas bitha do”. Each request becomes its own rule beside the words
-it came from:
+<img src="docs/readme/family-chat.jpg" alt="Family chat: three rules read from a Hinglish message, each beside its source words, with the current seating plan" width="100%">
 
-- A name that fits more than one guest or family produces a question, such
-  as “Which Riya: Riya Sharma or Riya Kapoor?”. Nothing is picked until you
-  answer. A stated count that doesn't match the list (“family of 5” when the
-  family has 6) asks which is right.
-- Requests that aren't seating changes, like booking a cab or choosing a
-  specific table, are listed as **Not handled**.
-- A message with no seating change says “I didn't find a seating change
-  here” and offers two example messages.
-- Groups such as “her college friends” use the guests' tags.
+Each request becomes its own rule, quoted from the message. Uncheck it, change
+it or delete it. A name that matches two people turns into a question
+("Which Riya: Riya Sharma or Riya Kapoor?"). Requests like "book a cab" are
+listed as **Not handled**.
 
-Messages are read by **Amazon Nova Lite on AWS Bedrock**, through Strands
-Agents. The model only splits the message into requests and copies names as
-written. Code then matches those names against the guest list, so the model
-never picks a guest or a table. A name or a zone the message doesn't contain
-is dropped, and you approve every rule before anyone moves. Output that doesn't
-fit the rules format is retried once, then shown as “I couldn't read this
-message”. If Bedrock is unavailable, the offline phrasebook answers instead
-and the screen says so.
+<img src="docs/readme/changes.jpg" alt="The ripple effect: 5 moved, 5 arriving, 6 cancelled, with each moved guest's old and new table and the reason" width="100%">
 
-### Bedrock setup
+The preview opens with the counts: **5 moved · +5 arriving · −6 cancelled**.
+Each moved guest shows their old table, new table and the reason. Lock a guest
+to keep their seat and compare **Take A** with **Take B**. Nothing changes
+until you choose **Apply this plan**, and **Undo change** restores the
+previous plan.
 
-The account needs Bedrock in `ap-south-1` (Mumbai). Amazon Nova needs no
-Marketplace agreement, so it works on the AWS Free plan.
+### A hall map anyone can read
+
+<img src="docs/readme/seating-3d.jpg" alt="3D seating map: 40 tables with the stage, dance floor, entrance and food; seats coloured by guest group" width="100%">
+
+- **Stage, dance floor, entrance and food** are all on the map. Elders and infants are seated away from the dance floor speakers.
+- Switch between **Groups** and **Ages** colouring, and between **3D** and **2D**.
+- Choose a table to list its guests, search with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>, swap two seats, or **Print** the hall with a guest directory.
+
+### Your hall, drafted from photos
+
+<img src="docs/readme/hall-photos.jpg" alt="My hall: a ballroom photo, Amazon Nova's draft of 3 rows of 6 tables, editable fields and a live 3D preview" width="100%">
+
+Every venue is different. Under **Import guests → My hall**, add up to four
+photos of the room. Amazon Nova counts the tables it can see and drafts rows,
+tables per row and seats per table. You check every number. Anything not
+visible in the photos (such as where the food is) is flagged for you to choose
+instead of being guessed. The live preview updates as you edit, and the solver
+seats guests in the hall you described. Photos are read once and never stored.
+
+### Explore the guests
+
+<table>
+<tr>
+<td width="68%"><img src="docs/readme/graph.jpg" alt="3D guest network of 400 guests clustered by group around the couple"></td>
+<td><img src="docs/readme/phone.jpg" alt="The guest network on a phone"></td>
+</tr>
+</table>
+
+- **Graph view:** 400 guests and their links in 3D. **Small world** traces how any two guests are connected.
+- **Guest list:** sort by name, group, family, age or table. Searching **Nani** finds Kamla Sharma.
+- **Seat pass:** a 1080 × 1400 PNG for each guest with their table number, directions and a hall map.
+- **Photo relay:** pairs tables for group-photo prompts at the reception.
+- Works on a 360-pixel-wide phone without sideways scrolling.
+
+## 🧩 How it works
+
+> **The model interprets, the planner approves, the solver decides.**
+
+```mermaid
+flowchart LR
+    A["💬 Family message<br/>English or Hinglish"] --> B["🧠 Amazon Nova drafts rules<br/>Strands Agents on Bedrock"]
+    B --> C{"✅ Planner approves<br/>edits or rejects"}
+    C --> D["🧮 Solver re-seats<br/>OR-Tools on Lambda"]
+    D -- plan fits --> E["🗺️ New plan<br/>who moved and why"]
+    D -- no fit --> F["⚠️ Clash explained<br/>old plan stays"]
+    F -- change a rule --> C
+```
+
+The model only splits the message into requests and copies names as written.
+**Code** matches those names against the guest list, so the model never
+picks a guest or a table. Output that doesn't fit the rules format is retried
+once. If Bedrock is unavailable, an offline phrasebook takes over and the
+screen says so.
+
+### Seating rules
+
+| Never broken | Preferences, strongest first |
+|---|---|
+| One seat per guest, at most 10 per table | 1. Move the fewest existing guests |
+| Mobility needs get a step-free table | 2. Keep each family at one table |
+| Every rule the planner approved | 3. Elders near the entrance, away from the speakers |
+| | 4. Infants away from the speakers, with stroller space |
+| | 5. Children near the food, away from the hot counter |
+| | 6. Guests who share a tag sit together |
+
+Each preference outweighs all the ones below it. The app reports a minimum
+move count only when the solver has proved it. When no plan fits, it checks
+seats first ("3 seats short"), then names a rule whose removal makes a plan
+possible.
+
+<details>
+<summary><b>More on the solver</b></summary>
+
+Above 150 guests, the first CSV import uses best-fit family packing with
+reserved step-free seats. During changes, CP-SAT places guests under the hard
+constraints and counts each unrestricted guest who has to move to make room.
+A second pass refines the lower-priority preferences on up to 12 affected
+tables; for large weddings those preferences have no global optimality
+guarantee.
+
+</details>
+
+### Tech stack
+
+| Part | Service | Job |
+|---|---|---|
+| 🖥️ Web app | React 19 + Vite on **AWS Amplify** | Workspace, hall maps (SVG and Three.js), graph |
+| 🔌 API | **API Gateway** + **Lambda** (container) | Checks input, saves results, 10 requests/s limit |
+| 🧠 Agents | **Strands Agents** + **Amazon Nova Lite** on **Bedrock** | Reads messages and hall photos; never picks a table |
+| 🧮 Solver | **OR-Tools CP-SAT** in the Lambda image | Builds plans, finds clashes |
+| 🗄️ Storage | **DynamoDB** | Guests, rules and plan versions; deleted after 7 days |
+
+Everything runs in **ap-south-1 (Mumbai)**. No AWS keys are in the browser or
+this repo: the API uses its IAM role, which can only use its own table, write
+its own logs and call Nova Lite. A $5 monthly budget alert is set on the account.
+
+## 💻 Run it locally
+
+You need [uv](https://docs.astral.sh/uv/) and Node.js 22.12+. **No AWS account
+is needed:** without one, the offline phrasebook reads messages.
 
 ```sh
-aws login                                  # region ap-south-1
-uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
+uv venv --python 3.12 .venv
+uv pip install -r backend/requirements-dev.txt
+npm ci --prefix web
+
+.venv/bin/python backend/dev.py          # Windows: .\.venv\Scripts\python.exe backend\dev.py
 ```
+
+Open the URL Vite prints (usually http://localhost:5173). Press Ctrl+C to stop.
+Local weddings are kept in memory and disappear when the API restarts.
+
+<details>
+<summary><b>Use Amazon Nova locally</b></summary>
+
+The account needs Bedrock in `ap-south-1`. Amazon Nova needs no Marketplace
+agreement, so it works on the AWS Free plan. Run `aws login`, then start the app as above.
 
 | Setting | Default | |
 |---|---|---|
@@ -107,211 +189,113 @@ uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
 | `AWS_REGION` | `ap-south-1` | |
 | `SHAADI_READER` | `bedrock` | `phrasebook` runs fully offline |
 
-No AWS keys live in the browser or the repo: the API calls Bedrock with your
-local login, or with its IAM role once deployed.
+</details>
 
-The local API keeps up to 64 previews for 30 minutes. A competing edit
-invalidates older previews. Reload the wedding to start from the latest plan.
+<details>
+<summary><b>Import your own guest list (CSV)</b></summary>
 
-## Explore a wedding
+Only `name` and `family` are required. Optional columns: `known_as`, `side`,
+`age_group` (`infant`, `child`, `adult` or `elder`), `mobility_need`, `tags`
+(separated by `;`), `group` and `notes`. A template is in
+[`web/public/guest_list_template.csv`](web/public/guest_list_template.csv).
+Bad rows are listed by line number and nothing loads until they're fixed.
 
-- **Graph view** opens in 3D. Drag to rotate, Shift-drag to pan and scroll or
-  pinch to zoom. Choose 2D to pan without rotating. The graph also accepts
-  arrow keys, plus, minus and Home. Use the sliders to hide labels or photos.
-- **Small world** traces the shortest path between two visible guests using
-  personal links, families and shared tags. Broad groups and common logistics
-  tags such as VIP are excluded. Enable tablemates to include shared tables.
-  Each hop shows its basis. Tags alone do not establish a friendship.
-  Try seating the endpoints together or apart directly from the graph.
-- **Guest list** sorts by name, group, family, age or table. Use Ctrl+K or
-  Cmd+K in any view to find a guest by name, nickname, family, group or tag.
-  Searching for **Nani** opens Kamla Sharma's profile.
-- **Seating map** starts in 3D on wide screens and 2D on phones, and keeps
-  your choice for the session. Drag to rotate and tilt the 3D hall. Three.js
-  and the graph load on demand. The 2D map uses SVG.
-- **Photo relay** on the map pairs occupied tables for group-photo prompts.
-  Each table hands off to the next. Progress stays in this browser while the
-  same tables are occupied. Use your own camera. The app stores no photos.
-- **Seat pass** on a profile creates a 1080 × 1400 PNG in three colorways.
-  The guest gets a table number, directions and a hall map. Notes, other
-  guests, seating rules and the editable wedding link stay off the pass.
-  Reissue passes to guests who move after a seating change.
-- **Add guest** or open a profile and choose **Edit guest**. Type a group
-  name, add tags with Enter and search **Linked guests** to connect two people.
-  Links work in both directions. Notes and links leave seating unchanged.
-  Changes to family, age, tags or access needs go through the seating solver.
-- **Import guests** opens a CSV as a separate wedding. Only `name` and `family`
-  are required. Other columns are `known_as`, `side`, `age_group`,
-  `mobility_need`, `tags` (separate tags with `;`), `group` and `notes`.
-  Use your browser's Back button to return to the previous wedding.
+</details>
 
-The graph draws a subset of shared group, family and tag connections to limit
-clutter. Gold lines show explicit links. The connection count includes the
-lines to the couple. A social link does not impose a seating rule.
-
-The graph and 3D hall use Three.js camera and matrix math with Canvas 2D.
-Both redraw on interaction, resize or data changes. The graph caches its
-layout and node artwork. [Sample portraits](docs/sample-portraits.md) stay
-local and only appear on the fictional wedding.
-
-## Architecture
-
-The model interprets, the planner approves and the solver decides.
-
-| Part | Service | Job |
-|---|---|---|
-| Web app | React on Amplify | Start, Hall and Review screens, with the hall map |
-| API | API Gateway and Lambda | Checks input and saves results |
-| Message agent | Strands Agents with a Bedrock model | Drafts rules and questions; never picks a table |
-| Solver | OR-Tools CP-SAT in a Lambda container image | Builds plans and finds clashes |
-| Storage | DynamoDB | Guests, rules and plan versions; weddings deleted 7 days after creation |
-
-### Seating rules
-
-**Never broken:** one seat per guest, at most 10 per table; mobility needs at a
-step-free table; every rule the planner approved.
-
-The individual seating model minimizes moves, then family splits, then
-placement penalties for elders, infants and children, then separation of
-people who share a tag. A higher priority outweighs all lower priorities.
-
-Above 150 guests, a first CSV import uses best-fit family packing with
-reserved step-free seats. During changes, CP-SAT places guests with hard
-constraints and accounts for each unrestricted guest who must move to
-make room. The app reports a minimum move count only when the solver has
-proved it. A second pass refines lower-priority preferences on up to 12
-affected tables. These preferences have no global optimality guarantee
-for large weddings.
-
-When no plan fits, the old plan stays and the app says why: first a seat count
-(“3 seats short”), otherwise a rule whose removal makes a plan possible.
-
-## Repo layout
-
-```
-backend/shaadi/        solver and rules core (no AWS dependency)
-  models.py            Guest, Table, Rule
-  hall.py              five rows of eight tables of ten, with the dance floor
-  guests_csv.py        F1 guest list upload and checks
-  sample.py            the 400-guest sample wedding
-  solver.py            F2 / F6 / F8 CP-SAT model and clash explanation
-  rules.py             rules as plain sentences; cancel and add
-  wedding.py           plan versions, moves and reasons
-  api.py               framework-free API handlers
-  messages.py          local English and Hinglish phrase matching
-  agent.py             Strands + Amazon Nova message agent on Bedrock
-  dynamo_store.py      DynamoDB storage for Lambda (7-day expiry)
-backend/lambda_handler.py  AWS Lambda entry point (API Gateway HTTP API)
-backend/Dockerfile     Lambda container image (built in AWS by CodeBuild)
-backend/server.py      standalone local API with in-memory storage
-backend/dev.py         local API and web app launcher
-backend/tests/         solver, CSV and API tests from the PRD
-deploy/                CloudFormation stacks and deploy.sh for AWS
-web/                   React workspace, Three.js graph, guest list and seating maps
-data/                  sample wedding and CSV template
-scripts/               freeze_sample_plan.py
-```
-
-## Run locally
-
-Use [uv](https://docs.astral.sh/uv/) and Node.js 22.12+ with npm. No AWS account
-or API keys are needed. Run these commands from the repository root.
+<details>
+<summary><b>Tests and checks</b></summary>
 
 ```sh
-uv venv --python 3.12 .venv
-uv pip install -r backend/requirements-dev.txt
-npm ci --prefix web
+python -m pytest backend                 # solver, CSV, API, halls and the 40 message tests
+npm run lint --prefix web && npm run build --prefix web
+
+cd backend && python -m shaadi.message_eval                 # offline phrasebook: 40/40
+SHAADI_LIVE_BEDROCK=1 python -m pytest tests/test_agent.py  # Amazon Nova Lite: 39/40
 ```
 
-Start both services with one command. For subsequent runs, only this step is needed.
+The 40 messages come from the PRD: 30 across the five rule types and 10 mixed,
+unclear or unsupported, 22 of them in Hinglish. The pass mark is 36 exactly
+right with no unclear name guessed.
 
-**Windows PowerShell**
-
-```powershell
-.\.venv\Scripts\python.exe backend\dev.py
-```
-
-**macOS or Linux**
-
-```sh
-.venv/bin/python backend/dev.py
-```
-
-Open the URL Vite prints, usually [http://localhost:5173](http://localhost:5173).
-The launcher picks a free local API port and proxies `/api` to it. Press Ctrl+C
-to stop both services. Anyone with a working wedding link can view and edit
-the guest list. Weddings are held in memory and disappear on API restart.
-The wedding name and date are display preferences saved in the current browser.
-
-To run the services separately, use the virtual environment's Python to run
-`backend/server.py` and run `npm run dev --prefix web` in a second terminal.
-Both default to API port 8000. To change it, set `PORT` for the API and
-`SHAADI_API_PORT` for Vite to the same number.
-
-### Checks
-
-From the repo root with the virtual environment activated, run
-
-```sh
-python -m pytest backend
-npm run lint --prefix web
-npm run build --prefix web
-```
-
-With the app running and Chrome installed, run the optional browser checks
-in another terminal. These use invented weddings and include a 400-guest
-import and rejection of guest 401. Frame rates depend on the machine and browser. The check also counts
-whether the canvas keeps repainting after the drag ends.
-
-Score the message reader against the PRD's 40 test messages (30 across the
-five rule types, 10 mixed, unclear or unsupported; 22 in Hinglish). The pass
-mark is 36 exactly right with no unclear name guessed. The cases live in
-`backend/tests/data/messages_40.json`, and `pytest` enforces the pass mark.
-
-```sh
-cd backend && python -m shaadi.message_eval            # offline phrasebook: 40/40
-SHAADI_LIVE_BEDROCK=1 python -m pytest tests/test_agent.py   # Amazon Nova Lite: 39/40
-```
+Browser checks (Chrome, with the app running):
 
 ```sh
 uv run --with playwright python scripts/check_workspace.py --url http://localhost:5173/
 uv run --with playwright python scripts/check_twists.py --url http://localhost:5173/
 ```
 
-To check the deployed site, point both checks at it. `check_twists.py` also needs `--api <ApiUrl>/api`,
-because the deployed API is on a different host from the site.
+To check the deployed site, also pass `--api <ApiUrl>/api` to `check_twists.py`.
 
-## Deploy to AWS
+</details>
+
+<details>
+<summary><b>Repo layout</b></summary>
+
+```
+backend/shaadi/        solver and rules core (no AWS dependency)
+  solver.py            CP-SAT model and clash explanation
+  hall.py              standard hall, custom halls and the dance floor
+  hall_agent.py        Amazon Nova reader for hall photos
+  agent.py             Strands + Amazon Nova message agent
+  messages.py          offline English and Hinglish phrasebook
+  wedding.py           plan versions, moves and reasons
+  api.py               framework-free API handlers
+  dynamo_store.py      DynamoDB storage for Lambda (7-day expiry)
+backend/lambda_handler.py   AWS Lambda entry point
+backend/server.py      local API with in-memory storage
+deploy/                CloudFormation stacks and deploy.sh
+web/                   React workspace, Three.js graph and hall maps
+scripts/               browser checks and sample-plan freezer
+```
+
+</details>
+
+## ☁️ Deploy to AWS
 
 `deploy/deploy.sh` deploys everything to ap-south-1. It needs the AWS CLI v2
-signed in (`aws login`), Node.js, `zip` and `curl`. It does not need Docker:
-CodeBuild builds the API image inside AWS.
+(`aws login`), Node.js, `zip` and `curl`. Docker isn't needed, because CodeBuild
+builds the API image inside AWS.
 
 ```sh
 ./deploy/deploy.sh                 # full deploy, about 8 minutes
 SKIP_IMAGE=1 ./deploy/deploy.sh    # web app or stack changes only
 ```
 
+<details>
+<summary><b>What the script does</b></summary>
+
 | Step | What it does |
 |---|---|
 | `deploy/bootstrap.yaml` | ECR repository, S3 bucket for build sources (7-day expiry), CodeBuild ARM project, Amplify app |
 | Image | Zips `backend/`, uploads it to S3, and CodeBuild builds and pushes the arm64 Lambda image |
-| `deploy/app.yaml` | DynamoDB table with TTL, Lambda (2 GB, 29 s), API Gateway HTTP API (10 req/s, burst 20; CORS for the site only) |
-| Web app | `vite build` with `VITE_API_BASE=<ApiUrl>/api`, then an Amplify manual deployment |
+| `deploy/app.yaml` | DynamoDB table with TTL, Lambda (2 GB, 29 s), HTTP API (10 req/s, burst 20, CORS for the site only) |
+| Web app | `vite build` with `VITE_API_BASE=<ApiUrl>/api`, then an Amplify deployment |
 
-The Lambda role can only read and write its own table, write its own logs, and
-call Nova Lite. No AWS keys are in the browser or in this repo. A $5 monthly AWS
-budget alert is set on the account.
+</details>
 
-## Progress
+## ✅ Progress
+
+**Features (PRD v1)**
 
 - [x] F1 Guest list upload
 - [x] F2 First seating plan
-- [x] F3 Visual hall map
-- [x] F4 Message to rules: offline phrasebook, 40/40 on the PRD message tests
-- [x] Bedrock message agent: Strands + Amazon Nova Lite, 39/40 on the PRD message tests, phrasebook fallback
+- [x] F3 Visual hall map, with a dance floor and group colours
+- [x] F4 Message to rules: phrasebook 40/40, Amazon Nova Lite 39/40 on the PRD tests
 - [x] F5 Rule approval
-- [x] F6 Re-seating with fewest moves (solver)
-- [x] F7 Change summary (screen)
-- [x] F8 Clash explanation (solver)
-- [x] Deployed on AWS: Amplify, API Gateway, Lambda container, DynamoDB, Bedrock
+- [x] F6 Re-seating with the fewest moves
+- [x] F7 Change summary
+- [x] F8 Clash explanation
+- [x] Deployed on AWS: Amplify, API Gateway, Lambda, DynamoDB, Bedrock
+- [x] Extra: custom halls drafted from photos by Amazon Nova
+
+**Submission**
+
+- [x] Public repo with every commit made during the event
+- [ ] Outsider test
+- [ ] Demo video under 3 minutes, showing AWS in use
+- [ ] Writeup listing the AI tools used
+
+---
+
+<sub>Every guest, name and portrait is invented. [Sample portraits](docs/sample-portraits.md) appear only in the fictional wedding.<br>
+The ballroom in the hall-photos screenshot is the Puri Bali Grand Ballroom by Paradisus Bali, CC BY-SA 4.0, via Wikimedia Commons.</sub>
