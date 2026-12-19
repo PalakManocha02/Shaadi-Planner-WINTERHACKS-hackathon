@@ -22,7 +22,7 @@ export function SmallWorld({ wedding, guests, pair, setPair, trail, open, rehear
     <div className="endpoints">
       {(['from', 'to'] as const).map(key =>
         <label key={key}>{key === 'from' ? 'From' : 'To'}
-          <select value={pair[key]} onChange={e => {
+          <select aria-label={key === 'from' ? 'From' : 'To'} value={pair[key]} onChange={e => {
             const id = e.target.value
             if (key === 'from' && id === pair.to) setPair({ ...pair, from: id, to: pair.from })
             else setPair({ ...pair, [key]: id })

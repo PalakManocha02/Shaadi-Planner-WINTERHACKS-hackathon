@@ -86,8 +86,8 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
 
   const additions = requests.filter(r => r.type === 'add')
   const fit = additions.length === 1 && short > 0 ? additions[0].count - short : 0
-  const alert = error && <div role="alert" className="error">
-    {error} {stale && <button className="quiet" onClick={() => location.reload()}>Reload wedding</button>}
+  const alert = (error || stale) && <div role="alert" className="error">
+    {error || 'The live wedding changed.'} {stale && <button className="quiet" onClick={() => location.reload()}>Reload wedding</button>}
     {scene && fit > 0 && <button className="quiet" onClick={() => {
       const rules = scene.rules.map(r => r === additions[0] ? { ...r, count: fit } : r)
       setScene({ ...scene, rules })
