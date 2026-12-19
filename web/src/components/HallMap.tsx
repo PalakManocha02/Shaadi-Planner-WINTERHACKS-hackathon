@@ -62,18 +62,19 @@ function describeTable(t: Table, seated: Guest[]) {
 }
 
 export function HallMap({
-  tables, guests, assignment, selected, highlighted, moved, onSelect,
+  tables, guests, assignment, selected, highlighted, moved, onSelect, relay,
 }: {
   tables: Table[]
   guests: Guest[]
   assignment: Record<string, number>
   selected: number | null
   highlighted: Set<number>
+  relay?: boolean
   moved?: Set<string>
   onSelect: (table: number) => void
 }) {
   const layout = useLayout()
-  const geo = geometry(layout)
+  const geo = geometry(relay ? 'wide' : layout)
 
   return (
     <svg
@@ -118,7 +119,7 @@ export function HallMap({
             role="button"
             tabIndex={0}
             aria-pressed={isSel}
-            aria-label={describeTable(t, seated) + (isHi ? '. Matches your search' : '')}
+            aria-label={describeTable(t, seated) + (isHi ? relay ? '. Photo relay' : '. Matches your search' : '')}
             onClick={() => onSelect(t.id)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {

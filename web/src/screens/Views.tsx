@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Box, ChevronRight, Layers2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Box, Camera, ChevronRight, Layers2 } from 'lucide-react'
+import { PhotoRelay, CHALLENGES } from '../components/PhotoRelay'
+import { usePhotoRelay } from '../components/usePhotoRelay'
 import { Hall3D } from '../components/Hall3D'
 import { Avatar } from '../components/Avatar'
 import { HallMap } from '../components/HallMap'
@@ -50,6 +52,8 @@ export function Seating({ wedding, visible, open, tableId, selectTable }: Props 
 }) {
   const { plan, tables, guests } = wedding
   const [spatial, setSpatial] = useState(() => window.innerWidth >= 900)
+  const [playing, setPlaying] = useState(false)
+  const relay = usePhotoRelay(wedding, CHALLENGES)
   const MapView = spatial ? Hall3D : HallMap
   const table = tables.find(t => t.id === tableId)
   const count = Object.keys(plan.assignment).length
@@ -61,22 +65,25 @@ export function Seating({ wedding, visible, open, tableId, selectTable }: Props 
         <div><h1>Seating map</h1>
           <div className="stats hall-counts">{count} guests seated <b>·</b> {seats - count} free seats <b>·</b> {tables.length} tables</div>
           {!plan.optimal && <p>{plan.label}</p>}
-          {!!highlighted.length && <p>Tables for the {highlighted.length} matching guests are highlighted.</p>}
+          {!playing && !!highlighted.length && <p>Tables for the {highlighted.length} matching guests are highlighted.</p>}
         </div>
+        {relay.available && <button className="relay-launch quiet" aria-pressed={playing}
+          onClick={() => { relay.begin(); selectTable(null); setPlaying(!playing) }}><Camera/>Photo relay</button>}
         <div className="segment">
           <button aria-pressed={spatial} onClick={() => setSpatial(true)}><Box />3D</button>
           <button aria-pressed={!spatial} onClick={() => setSpatial(false)}><Layers2 />2D</button>
         </div>
       </div>
-      <div className="hall-grid">
+      <div className={playing ? 'hall-grid playing' : 'hall-grid'}>
         <div className="hall-main">
-          <MapView tables={tables} guests={guests} assignment={plan.assignment} selected={tableId}
-            highlighted={new Set(highlighted.map(g => plan.assignment[g.id]))}
-            onSelect={id => selectTable(id === tableId ? null : id)}/>
+          <MapView tables={tables} guests={guests} assignment={plan.assignment} selected={tableId} relay={playing}
+            highlighted={new Set(playing ? relay.pair : highlighted.map(g => plan.assignment[g.id]))}
+            onSelect={id => { setPlaying(false); selectTable(id === tableId ? null : id) }}/>
           <SeatKey />
           {!table && <p>Choose a table to see its guests.</p>}
         </div>
-        {table && <TableDetails table={table} seated={seatedAt(guests, plan.assignment, table.id)}
+        {playing && <PhotoRelay relay={relay} close={() => setPlaying(false)}/>}
+        {!playing && table && <TableDetails table={table} seated={seatedAt(guests, plan.assignment, table.id)}
           highlightIds={new Set(highlighted.map(g => g.id))} onOpen={open} onClose={() => selectTable(null)} />}
       </div>
     </section>

@@ -215,7 +215,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
             trail={trail ?? []} open={open} rehearse={rehearse} />}
         </div>}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
-        {view === 'map' && <Seating wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable} />}
+        {view === 'map' && <Seating key={wedding.plan.version} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable} />}
         {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
           <Twists key={session} wedding={wedding} guests={guests} pass={seatPass} start={start}
             onUpdate={w => { onUpdate(w); filter() }} />

@@ -221,6 +221,42 @@ tbody tr:hover { background: #17171f }
 .guest-list button { width: 100%; display: grid; gap: 3px; justify-content: start; text-align: left; padding: 9px 5px }
 .guest-list button:hover, .is-match { background: var(--tint) }
 .guest-meta { color: var(--muted); font-size: 12px }
+.seating .view-heading { gap: 12px; flex-wrap: wrap }
+.relay-launch { margin-left: auto; color: #82e7d3 }
+.relay-launch[aria-pressed=true] { border-color: #62d1bb77; background: #133732 }
+.photo-relay { width: 310px; padding: 19px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); overflow-y: auto }
+.relay-head, .relay-controls, .relay-pair { display: flex; align-items: center; gap: 10px }
+.relay-head { color: #82e7d3; margin-bottom: 7px }
+.relay-head .icon { margin-left: auto }
+.film {
+  text-align: center; margin: 17px 0; padding: 31px 15px; border-radius: 7px;
+  background: linear-gradient(#17171f,#17171f) center/100% calc(100% - 42px) no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 6px,#0f2524 6px 16px,transparent 16px 21px) center/calc(100% - 10px) calc(100% - 14px) no-repeat,
+    #82e7d3; animation: advance .25s ease-out;
+}
+@keyframes advance { from { opacity: .35; transform: translateY(6px) } }
+.film small { letter-spacing: .16em; color: #82e7d3; font-size: 10px; font-weight: 650 }
+.relay-pair { justify-content: center; color: #82e7d3; font: 550 52px/1.25 'Fraunces Variable',serif; margin: 0 0 9px }
+.film .lucide { width: 27px; height: 27px; color: #82e7d3 }
+.film p { margin-top: 6px; color: var(--secondary); font-size: 14px }
+.relay-score { font-size: 13px; color: #c6dcd8 }
+.photo-relay progress { display: block; width: 100%; height: 8px; margin: 6px 0 16px; accent-color: #82e7d3 }
+.photo-relay .primary { background: #82e7d3 }
+.relay-controls { min-height: 40px; justify-content: space-evenly; color: #c6dcd8; font-size: 13px }
+.photo-relay > p:last-child { font-size: 12px; text-align: center }
+@media (max-width: 730px) {
+  .seating .view-heading { display: grid; grid-template-columns: 1fr auto; gap: 8px }
+  .seating .segment { grid-area: 1/2 }
+  .relay-launch { margin-left: 0; padding-inline: 11px; font-size: 12px; min-height: 32px; justify-self: start }
+  .hall-grid.playing { flex-direction: column; padding-top: 0; gap: 10px }
+  .playing .hall-main { width: 100%; flex: none }
+  .playing .hall-main .hall-map { max-height: 24dvh }
+  .playing .hall-table-number { font-size: 32px }
+  .playing .hall-main :is(.seat-key, p, .orbit-hint) { display: none }
+  .photo-relay { width: 100%; overflow: visible; padding: 13px }
+  .film { margin: 9px 0; padding-block: 25px }
+  .relay-pair { font-size: 36px; margin: 0 }
+}
 
 @media (max-height: 780px) {
   :root { --header: 62px }
