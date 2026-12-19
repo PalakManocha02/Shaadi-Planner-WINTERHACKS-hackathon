@@ -44,15 +44,27 @@ def check(page, url):
     expect(page.get_by_role("alert")).to_contain_text("selected seats held", timeout=15000)
     click("All plot twists")
 
-    # Resolve duplicate names, and explicitly opt out of unsupported text.
+    # Resolve duplicate names: the reader asks instead of guessing, and lists
+    # requests that aren't seating changes as not handled.
     message = page.get_by_label("Family message")
     message.fill("Riya and Nani together. Make it snow.")
     click("Review requests")
+    expect(page.locator(".not-handled")).to_contain_text("Make it snow")
+    expect(page.locator(".question")).to_contain_text("Which Riya")
     expect(button("Preview changes")).to_be_disabled()
     page.get_by_label("First target 1").select_option("g25")
-    page.get_by_label("Include request 2").uncheck()
+    expect(page.locator(".question")).to_have_count(0)
     expect(button("Preview changes")).to_be_enabled()
     click("All plot twists")
+
+    # A message with no seating change says so and offers examples to try.
+    message.fill("Hello! Please book a cab for Dadi.")
+    click("Review requests")
+    expect(page.locator(".no-change")).to_contain_text("I didn't find a seating change here")
+    expect(page.locator(".no-change")).to_contain_text("book a cab")
+    page.locator(".no-change .examples button").first.click()
+    expect(message).not_to_have_value("Hello! Please book a cab for Dadi.")
+
     click("Try an example")
     click("Review requests")
     expect(page.locator(".draft-row")).to_have_count(3)
@@ -77,7 +89,7 @@ def check(page, url):
     page.locator(".route-row .icon").first.click()
     click("Mint")
     expect(page.locator(".seat-pass canvas")).to_have_attribute(
-        "aria-label", re.compile("Fictional wedding.*Gukesh & Kata Karácsonyi"))
+        "aria-label", re.compile("Fictional wedding.*Kavin Raghavan & Lilla Fodor"))
     with page.expect_download() as download:
         click("Save PNG")
     with TemporaryDirectory() as directory:

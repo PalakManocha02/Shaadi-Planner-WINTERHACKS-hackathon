@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Clapperboard, Dice5, History, LoaderCircle,
   MessageCircle, Plus, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
 import { api, ApiError } from '../api'
-import type { Guest, Preview, WeddingView } from '../types'
+import type { Guest, MessageReading, Preview, WeddingView } from '../types'
 import { Holds, RulesEditor } from './Editor'
 import { Ripple } from './Ripple'
 import { TicketArt } from './TicketArt'
@@ -33,6 +33,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
   const [stale, setStale] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [notice, setNotice] = useState('')
+  const [nothing, setNothing] = useState<MessageReading | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const result = useRef<HTMLDivElement>(null)
   const sorted = useMemo(() => [...guests].sort((a,b) => a.name.localeCompare(b.name)), [guests])
@@ -76,7 +77,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
 
   function preview(locks: string[], nextRequests = requests) {
     void run('Finding seats…', async () => {
-      const next = await api.preview(w, nextRequests.map(toRule), locks, release)
+      const next = await api.preview(w, nextRequests.map(r => toRule(r, w.guests)), locks, release)
       setHeld(locks)
       setTakes(takes.length ? [takes[0], next] : [next])
       setCurrent(takes.length ? 1 : 0)
@@ -129,15 +130,26 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
               <p>Try short English or Hinglish requests, one per sentence.</p>
               <textarea aria-label="Family message" rows={3} maxLength={1000} value={text}
                 placeholder={w.sample ? 'Riya and Nani together. Add 2 to Mehra.' : guests[0].name + ' near the entrance.'}
-                onChange={e => { setText(e.target.value); setError('') }}/>
+                onChange={e => { setText(e.target.value); setError(''); setNothing(null) }}/>
               {alert}
+              {nothing && <div className="no-change" role="status">
+                <p><strong>I didn't find a seating change here.</strong> Nothing was changed.</p>
+                {!!nothing.not_handled?.length && <NotHandledList items={nothing.not_handled}/>}
+                {!!nothing.examples?.length && <>
+                  <p>Try a message like one of these:</p>
+                  <ul className="examples">{nothing.examples.map(x => <li key={x}>
+                    <button className="quiet" onClick={() => { setText(x); setNothing(null) }}>“{x}”</button>
+                  </li>)}</ul>
+                </>}
+              </div>}
               <div className="message-actions">
                 <button onClick={() => setText(cards[0].rules.length === 3 ? example :
                   guests[0].name + ' near the entrance. Add 2 to ' + guests[0].family + '.')}>Try an example</button>
                 <button className="quiet" disabled={!text.trim() || !!busy} onClick={() => run('Reading…', async () => {
-                  const { drafts } = await api.interpret(w, text)
-                  if (!drafts.length) throw new Error('Enter a request first.')
-                  open({ title: 'Family chat', caption: 'Check each request. Uncheck anything you want to skip.', rules: drafts.map(fromMessage) })
+                  const reading = await api.interpret(w, text)
+                  if (!reading.drafts.length) { setNothing(reading); return }
+                  open({ title: 'Family chat', caption: 'Check each request. Answer any questions, and uncheck anything you want to skip.',
+                    rules: reading.drafts.map(fromMessage), notHandled: reading.not_handled })
                 })}>{busy ? progress : <>Review requests<ArrowRight/></>}</button>
               </div>
             </div>
@@ -182,6 +194,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
           <div className="projection"><Ripple wedding={w} pass={pass}/></div>
         </div> : scene && <div className="studio">
           <div className="review-panel">
+            {!!scene.notHandled?.length && <NotHandledList items={scene.notHandled}/>}
             <fieldset disabled={!!busy}>
               <RulesEditor guests={sorted} wedding={w} rules={scene.rules}
                 change={rules => { resetTakes(); setScene({ ...scene, rules }) }}
@@ -223,5 +236,12 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
         </div>}
       </>}
     </div>
+  </div>
+}
+
+function NotHandledList({ items }: { items: { source: string; reason: string }[] }) {
+  return <div className="not-handled">
+    <h3>Not handled</h3>
+    <ul>{items.map(n => <li key={n.source}><span className="quote">“{n.source}”</span> {n.reason}</li>)}</ul>
   </div>
 }
