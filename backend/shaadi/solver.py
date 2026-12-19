@@ -3,7 +3,7 @@
 Never broken: one table per guest, at most `capacity` guests per table,
 mobility needs at a step-free table, and every approved rule.
 
-Preferences, strongest first (strict order, never traded against each other):
+Preferences in the individual seat model, strongest first:
   1. move the fewest existing guests      (skipped on the first plan)
   2. keep each family at one table        (as few tables as possible)
   3. place elders well     near the entrance, away from the speakers
@@ -12,7 +12,9 @@ Preferences, strongest first (strict order, never traded against each other):
   6. seat guests who share a tag together
 
 Strict order is achieved with one weighted objective: each level's weight is
-larger than the worst possible total of every level below it.
+larger than the worst possible total of every level below it. Large CSVs
+use best-fit packing. Large changes solve for displacement globally before
+refining the remaining preferences on the affected tables.
 """
 from __future__ import annotations
 
@@ -26,6 +28,9 @@ from .hall import ZONES
 from .models import Guest, Rule, Table
 
 DEFAULT_TIME_LIMIT = 8.0
+# Beyond this roster size, a dense guest-by-table preference model can
+# exhaust the time limit even before finding a first feasible plan.
+DENSE_LIMIT = 150
 LEVELS = ("moves", "family_split", "elders", "infants", "children", "tags")
 
 
@@ -240,9 +245,17 @@ def _pack(guests: list[Guest], tables: list[Table]) -> dict[str, int]:
         families[g.family.lower()].append(g)
     groups = sorted(families.values(), key=len, reverse=True)
     tags = defaultdict(set)
+    spare_access = (sum(t.capacity for t in tables if t.step_free)
+                    - sum(g.mobility_need for g in guests))
     for access in (True, False):
         for family in groups:
-            pending = [g for g in family if g.mobility_need == access]
+            pending = [g for g in family if g.mobility_need == access and g.id not in assignment]
+            # Keep the household together if it fits without consuming a
+            # step-free seat needed by another guest.
+            if (access and pending and len(family) - len(pending) <= spare_access
+                    and any(t.step_free and free[t.id] >= len(family) for t in tables)):
+                spare_access -= len(family) - len(pending)
+                pending = family[:]
             placed = {assignment[g.id] for g in family if g.id in assignment}
             ages = {g.age_group for g in family}
             shared = {tag for g in family for tag in g.tags}
@@ -393,9 +406,9 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
     if clash:
         return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
 
-    if len(guests) > 150 and previous:
+    if len(guests) > DENSE_LIMIT and previous:
         result = _large_change(guests, tables, rules, previous, protected, time_limit)
-    elif len(guests) > 150 and not protected and not _constraint_rules(rules):
+    elif len(guests) > DENSE_LIMIT and not protected and not _constraint_rules(rules):
         result = SolveResult(_pack(guests, tables))
     else:
         result = _solve_model(guests, tables, rules, previous, time_limit, protected)

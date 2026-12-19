@@ -185,3 +185,31 @@ def test_too_many_step_free_guests_reported_as_a_number():
     guests = [Guest(f"g{i}", f"G{i}", f"F{i}", mobility_need=True) for i in range(52)]
     r = solve(guests, preset_hall(), [])
     assert not r.ok and r.clash.message == "2 step-free seats short"
+
+
+def test_full_board_coordinates_access_and_family_packing():
+    tables = preset_hall()
+    assert len(tables) == 40 and sum(t.capacity for t in tables) == 400
+    assert {(t.row, t.col) for t in tables} == {(r, c) for r in range(1, 6) for c in range(1, 9)}
+    assert all(t.step_free == t.near_entrance == (t.col == 1) for t in tables)
+    assert all(t.near_food == (t.col == 8) for t in tables)
+    guests = [Guest(f"g{i}", f"Guest {i}", f"Group {i // 5}", mobility_need=i % 5 == 0 and i < 50)
+              for i in range(400)]
+    w = Wedding.create(guests)
+    check_fixed_rules(w)
+    assert all(len({w.plan.assignment[g.id] for g in guests if g.family == family}) == 1
+               for family in {g.family for g in guests})
+    for g in guests:
+        g.mobility_need = int(g.id[1:]) % 5 == 0 and int(g.id[1:]) < 250
+    check_fixed_rules(Wedding.create(guests))
+
+
+def test_full_board_can_exchange_a_pair_with_held_seats():
+    w = Wedding.create_sample()
+    original = w.plan.assignment
+    plan = w.reseat([Rule("r1", "together", guests=["g1", "g29"], status="approved")],
+                    1, protected=("g1", "g2"))
+    check_fixed_rules(w)
+    assert plan.minimum_moves and len(plan.moves) == 2
+    assert plan.assignment["g1"] == original["g1"] == plan.assignment["g29"]
+    assert plan.assignment["g2"] == original["g2"]
