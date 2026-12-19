@@ -25,8 +25,9 @@ def check(page, url):
         return response.value.json()["wedding"]
 
     page.goto(url)
-    expect(page.locator(".stats")).to_contain_text("140 guests")
+    expect(page.locator(".stats")).to_contain_text("400 guests")
     initial = live()
+    click("Graph view")
     click("Small world")
     chain = page.locator(".chain")
     expect(chain).to_contain_text("Sharma family")
@@ -34,11 +35,11 @@ def check(page, url):
     page.get_by_label("To", exact=True).select_option("g6")
     expect(chain).to_contain_text("No path found")
     page.get_by_label("Include tablemates").check()
-    expect(chain).to_contain_text("Table 11 together")
+    expect(chain).to_contain_text("Table 1 together")
     click("Keep apart")
     expect(page.get_by_label("First target 1")).to_have_value("g1")
     expect(page.get_by_label("Second target 1")).to_have_value("g6")
-    page.get_by_label("Protect a guest or table").select_option("table-11")
+    page.get_by_label("Protect a guest or table").select_option("table-1")
     click("Preview changes")
     expect(page.get_by_role("alert")).to_contain_text("selected seats held", timeout=15000)
     click("All plot twists")
@@ -56,7 +57,7 @@ def check(page, url):
     click("Review requests")
     expect(page.locator(".draft-row")).to_have_count(3)
     choice = preview()
-    assert len(choice["plan"]["assignment"]) == 139
+    assert len(choice["plan"]["assignment"]) == 399
     assert live()["plan"] == initial["plan"]
     click("Before")
     click("After")
@@ -97,7 +98,9 @@ def check(page, url):
     page.locator(".ticket").nth(1).click()
     click("Preview changes")
     expect(page.get_by_role("alert")).to_contain_text("1 seat short")
-    click("Try with 10 extra guests")
+    click("All plot twists")
+    page.locator(".ticket").first.click()
+    click("Preview changes")
     expect(button("Apply this plan")).to_be_visible(timeout=16000)
     assert live()["plan"]["version"] == restored["plan"]["version"]
     for selector in [".twists", ".projection", ".review-panel"]:
@@ -111,21 +114,21 @@ def check(page, url):
     click("Apply this plan")
     expect(button("Reload wedding")).to_be_visible()
     click("Reload wedding")
-    click("Seating map")
+    click("Seating board")
     click("Photo relay")
     click("Skip for now")
     click("Got the shot")
     page.reload()
-    click("Seating map")
+    click("Seating board")
     click("Photo relay")
-    expect(page.locator(".relay-score")).to_have_text("1 of 15 photos")
+    expect(page.locator(".relay-score")).to_have_text("1 of 40 photos")
     click("Undo")
-    for _ in range(15):
+    for _ in range(40):
         click("Got the shot")
     click("New round")
-    expect(page.locator(".relay-score")).to_have_text("0 of 15 photos")
+    expect(page.locator(".relay-score")).to_have_text("0 of 40 photos")
     click("Close relay")
-    expect(page.locator("svg.hall-map")).to_have_attribute("viewBox", "0 0 520 900")
+    expect(page.locator(".board .hall-table")).to_have_count(40)
 
     click("Open menu")
     click("Import guests")
@@ -137,7 +140,7 @@ def check(page, url):
     message.fill("JB near food. Add 1 to Sen.")
     click("Review requests")
     small = preview()
-    assert len(small["plan"]["assignment"]) == 4 and small["plan"]["assignment"]["g1"] in (5, 10, 15)
+    assert len(small["plan"]["assignment"]) == 4 and small["plan"]["assignment"]["g1"] in (8, 16, 24, 32, 40)
     assert len(live()["guests"]) == 3
 
 
