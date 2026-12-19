@@ -7,9 +7,44 @@ import type { MapProps as Props } from './HallMap'
 
 type Pose = { yaw: number; tilt: number }
 const initial = () => ({ yaw: window.innerWidth < 720 ? -Math.PI / 2 : -0.21, tilt: 0.91 })
+// All tables share a tilt. Cache each small chair drawing at the current
+// angle instead of redrawing three ellipses and a cylinder for every seat.
+function chair(color: string, tilt: number, vacant: boolean, small: boolean) {
+  const image = document.createElement('canvas')
+  image.width = 52
+  image.height = 72
+  const ctx = image.getContext('2d')!
+  ctx.setTransform(2, 0, 0, 2, 26, 46)
+  const height = 12 * Math.cos(tilt)
+  function disk(y: number, r: number, fill: string) {
+    ctx.beginPath()
+    ctx.ellipse(0, y, r, r * Math.sin(tilt), 0, 0, Math.PI * 2)
+    ctx.fillStyle = fill
+    ctx.fill()
+  }
+  disk(0, 12, '#0b0914')
+  if (vacant) {
+    disk(-height, 10, color)
+    ctx.strokeStyle = '#a2b9a5'
+    ctx.setLineDash([3, 2])
+    ctx.stroke()
+  } else {
+    disk(0, 10, '#38493d')
+    ctx.fillRect(-10, -height, 20, height)
+    disk(-height, 11, color)
+    if (small) disk(-height, 4.5, '#16161e')
+  }
+  return image
+}
+
+function place(t: Props['tables'][number], tables: Props['tables']) {
+  const { row: rows, col: cols } = tables[tables.length - 1]
+  return { x: (t.col - (cols + 1) / 2) * 160, z: (t.row - (rows + 1) / 2) * 160 }
+}
+
 function createRoom(canvas: HTMLCanvasElement, props: Props) {
   const ctx = canvas.getContext('2d')!
-  const buttons = canvas.parentElement!.querySelectorAll<HTMLButtonElement>('.hall-table')
+  const targets = canvas.parentElement!.querySelector<HTMLDivElement>('.hall-targets')!
   const { row: rows, col: cols } = props.tables[props.tables.length - 1]
   const width = cols * 160 + 214, depth = rows * 160 + 112
   const zones = [
@@ -17,9 +52,8 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
     { label: 'Entrance', x: -width / 2 + 53, z: 0, w: 82, d: 192, height: 2 },
     { label: 'Buffet', x: width / 2 - 53, z: 0, w: 82, d: 192, height: 13 },
   ]
-  const tables = props.tables.map((t, i) => ({
-    table: t, button: buttons[i], seated: seatedAt(props.guests, props.assignment, t.id),
-    x: (t.col - (cols + 1) / 2) * 160, z: (t.row - (rows + 1) / 2) * 160,
+  const tables = props.tables.map(t => ({
+    table: t, ...place(t, props.tables), seated: seatedAt(props.guests, props.assignment, t.id),
   }))
   const linen = ctx.createLinearGradient(-37, 0, 37, 0)
   linen.addColorStop(0, '#896f45')
@@ -32,11 +66,12 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
   const floor = ctx.createLinearGradient(0, -280, 0, 280)
   floor.addColorStop(0, '#20332a')
   floor.addColorStop(1, '#15231e')
+  const chairs = new Map<string, HTMLCanvasElement>()
+  let lastTilt = 0
   const position = new Vector3()
   const matrix = new Matrix4()
 
-  // Orthographic projection keeps the tables at a uniform scale. The scene
-  // is drawn back to front, with one button per table to move in the DOM.
+  // The same orthographic projection positions all keyboard targets in one transform.
   return function draw({ yaw, tilt }: Pose) {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
@@ -57,6 +92,7 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
     const scale = Math.min(w / (cos * width + sin * depth + 38), h / ((sin * width + cos * depth) * squash + 62))
     const mid = project(0, -28, 10)
     const left = w / 2 - mid.x * scale, top = h / 2 - mid.y * scale
+    targets.style.transform = `translate(${left}px,${top}px) scale(${scale},${scale * squash}) rotate(${-yaw}rad)`
     ctx.translate(left, top)
     ctx.scale(scale, scale)
     ctx.textAlign = 'center'
@@ -99,11 +135,17 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
       ctx.font = '600 22px "DM Sans Variable", sans-serif'
       ctx.fillText(label, p.x, p.y)
     }
+    const angle = Math.round(tilt * 32) / 32
+    if (angle !== lastTilt) { chairs.clear(); lastTilt = angle }
+    const count = props.tables[0].capacity
+    const seats = Array.from({ length: count }, (_, i) => {
+      const a = i * Math.PI * 2 / count
+      return { ...project(56 * Math.sin(a), -56 * Math.cos(a)), i }
+    }).sort((a, b) => a.y - b.y)
     const ordered = tables.map(item => ({ ...item, center: project(item.x, item.z) }))
       .sort((a, b) => a.center.depth - b.center.depth)
-    for (const { table, button, seated, x, z, center } of ordered) {
+    for (const { table, seated, center } of ordered) {
       const chosen = table.id === props.selected
-      button.style.transform = `translate(${left + center.x * scale}px,${top + center.y * scale}px) translate(-50%,-50%) scale(${scale},${scale * squash})`
       ctx.save()
       if (props.highlighted.size && !props.highlighted.has(table.id) && !chosen) ctx.globalAlpha = .4
       ctx.translate(center.x, center.y)
@@ -117,26 +159,16 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
         ctx.fillStyle = '#fff'
         ctx.fillText(square(table, props.tables), 0, -25 * lift)
       }
-      const seats = Array.from({ length: table.capacity }, (_, i) => {
-        const a = i * Math.PI * 2 / table.capacity
-        const pos = project(x + 56 * Math.sin(a), z - 56 * Math.cos(a))
-        return { x: pos.x - center.x, y: pos.y - center.y, guest: seated.at(i) } as const
-      }).sort((a, b) => a.y - b.y)
       let behind = true
-      for (const s of seats) {
-        if (s.y >= 0 && behind) { tableTop(); behind = false }
-        ctx.save()
-        ctx.translate(s.x, s.y)
-        disk(0, 12, '#0b0914')
-        if (!s.guest) {
-          ctx.setLineDash([3, 2])
-          disk(-12 * lift, 10, seatColor(undefined, false), '#a2b9a5')
-        } else {
-          cylinder(10, 12, '#38493d')
-          disk(-12 * lift, 11, seatColor(s.guest, props.ages))
-          if (props.ages && (s.guest.age_group === 'infant' || s.guest.age_group === 'child')) disk(-12 * lift, 4.5, '#16161e')
+      for (const { x, y, i } of seats) {
+        if (y >= 0 && behind) { tableTop(); behind = false }
+        const guest = seated[i]
+        const color = seatColor(guest, props.ages)
+        if (!chairs.has(color)) {
+          const small = props.ages && (guest?.age_group === 'infant' || guest?.age_group === 'child')
+          chairs.set(color, chair(color, angle, !guest, small))
         }
-        ctx.restore()
+        ctx.drawImage(chairs.get(color)!, x - 13, y - 23, 26, 36)
       }
       ctx.restore()
     }
@@ -186,12 +218,13 @@ export function Hall3D(props: Props) {
           }
         }}>
         <canvas ref={canvas} aria-hidden="true" />
-        {props.tables.map(t => {
+        <div className="hall-targets">{props.tables.map(t => {
+          const { x, z } = place(t, props.tables)
           const count = seatedAt(props.guests, props.assignment, t.id).length
-          return <button key={t.id} className="hall-table" aria-pressed={props.selected === t.id}
+          return <button key={t.id} className="hall-table" style={{ left: x - 69, top: z - 69 }} aria-pressed={props.selected === t.id}
             aria-label={`${square(t, props.tables)} · Table ${t.id}, ${count} guests, ${t.capacity - count} free seats`}
             onClick={e => { if (!e.detail || !drag.current?.moved) props.onSelect(t.id) }} />
-        })}
+        })}</div>
       </div>
       <div className="orbit-hint">Drag to rotate and tilt <button onClick={() => {
         pose.current = initial()

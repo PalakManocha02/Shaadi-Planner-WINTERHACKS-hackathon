@@ -104,6 +104,7 @@ dialog input:not([type=checkbox]), dialog select, dialog textarea, .table-link, 
 .board-legend .active-filter { position: static; max-width: 100%; color: var(--brass); border-color: #998160 }
 .model { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column }
 .model .hall-map { flex: 1 }
+.hall-targets { position: absolute; top: 0; left: 0; transform-origin: top left; will-change: transform }
 .model .hall-table:hover { box-shadow: inset 0 0 0 3px #e9c57288 }
 
 .table-details, .hall-grid .photo-relay {

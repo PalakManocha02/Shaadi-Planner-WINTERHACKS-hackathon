@@ -48,15 +48,6 @@ function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.stroke()
 }
 
-function line(ctx: CanvasRenderingContext2D, a: Projected, b: Projected, color: string, width: number) {
-  ctx.strokeStyle = color
-  ctx.lineWidth = width
-  ctx.beginPath()
-  ctx.moveTo(a.x, a.y)
-  ctx.lineTo(b.x, b.y)
-  ctx.stroke()
-}
-
 // Three.js handles the 3D camera, rotation and perspective. For 400 guests,
 // a single canvas can composite photos, lines and sharp labels without a GPU
 // context, a full-screen bloom pass or a React render per camera movement.
@@ -256,6 +247,8 @@ export class GuestScene {
     const adjacent = new Set<number>([focused])
     const tracing = this.trail.length > 1
     if (tracing) ctx.globalAlpha = .23
+    // Batch equal strokes while preserving the brighter explicit links.
+    const paths = new Map<string, { path: Path2D; width: number }>()
     for (const { a, b, kind } of edges) {
       const active = focused >= 0 && (a === focused || b === focused)
       if (active) { adjacent.add(a); adjacent.add(b) }
@@ -264,8 +257,19 @@ export class GuestScene {
       const color = kind === 'link' ? '#fff2d2' : points[a].color
       const alpha = kind === 'circle' ? '47' : kind === 'tag' ? '2c' :
         kind === 'link' ? 'ec' : kind === 'couple' ? '61' : '50'
-      line(ctx, p, q, color + (active ? 'ed' : focused >= 0 ? '18' : alpha),
-        active || kind === 'link' ? 1.65 : 0.92)
+      const stroke = color + (active ? 'ed' : focused >= 0 ? '18' : alpha)
+      let batch = paths.get(stroke)
+      if (!batch) {
+        batch = { path: new Path2D(), width: active || kind === 'link' ? 1.65 : .92 }
+        paths.set(stroke, batch)
+      }
+      batch.path.moveTo(p.x, p.y)
+      batch.path.lineTo(q.x, q.y)
+    }
+    for (const [stroke, { path, width }] of paths) {
+      ctx.strokeStyle = stroke
+      ctx.lineWidth = width
+      ctx.stroke(path)
     }
     ctx.globalAlpha = 1
     if (tracing) {
