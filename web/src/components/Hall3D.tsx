@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Matrix4, Vector3 } from 'three'
+import { colorOf, groupOf } from '../people'
 import { describeTable, seatedAt, type SeatKind } from '../seating'
 import type { MapProps as Props } from './HallMap'
 
@@ -11,8 +12,8 @@ const seat: Record<SeatKind, string> = { adult: '#8371bf', elder: '#d0baff', inf
 const DANCE = 90
 // All tables share a tilt. Cache each small chair drawing at the current
 // angle instead of redrawing three ellipses and a cylinder for every seat.
-function chair(kind: SeatKind, tilt: number) {
-  const color = seat[kind], vacant = kind === 'free', small = kind === 'infant' || kind === 'child'
+function chair(kind: SeatKind, tilt: number, group?: string) {
+  const color = group ?? seat[kind], vacant = kind === 'free', small = kind === 'infant' || kind === 'child'
   const image = document.createElement('canvas')
   image.width = 52
   image.height = 72
@@ -36,6 +37,7 @@ function chair(kind: SeatKind, tilt: number) {
     ctx.fillRect(-10, -height, 20, height)
     disk(-height, 11, color)
     if (small) disk(-height, 4.5, '#16161e')
+    else if (group && kind === 'elder') disk(-height, 4, '#fff')
   }
   return image
 }
@@ -75,7 +77,7 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
   const floor = ctx.createLinearGradient(0, -280, 0, 280)
   floor.addColorStop(0, '#282638')
   floor.addColorStop(1, '#13131d')
-  const chairs = new Map<SeatKind, HTMLCanvasElement>()
+  const chairs = new Map<string, HTMLCanvasElement>()
   let lastTilt = 0
   const position = new Vector3()
   const matrix = new Matrix4()
@@ -192,9 +194,12 @@ function createRoom(canvas: HTMLCanvasElement, props: Props) {
       let behind = true
       for (const { x, y, i } of seats) {
         if (y >= 0 && behind) { tableTop(); behind = false }
-        const kind: SeatKind = seated[i]?.age_group ?? 'free'
-        if (!chairs.has(kind)) chairs.set(kind, chair(kind, angle))
-        ctx.drawImage(chairs.get(kind)!, x - 13, y - 23, 26, 36)
+        const guest = seated[i]
+        const kind: SeatKind = guest?.age_group ?? 'free'
+        const group = props.byGroup && guest ? colorOf(groupOf(guest)) : undefined
+        const key = kind + (group ?? '')
+        if (!chairs.has(key)) chairs.set(key, chair(kind, angle, group))
+        ctx.drawImage(chairs.get(key)!, x - 13, y - 23, 26, 36)
       }
       ctx.restore()
     }

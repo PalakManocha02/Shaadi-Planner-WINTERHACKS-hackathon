@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Guest, Table } from '../types'
+import { colorOf, groupOf } from '../people'
 import { describeTable, seatedAt } from '../seating'
 import { Seat } from './Seat'
 
@@ -22,6 +23,7 @@ export interface MapProps {
   highlighted: Set<number>
   relay?: boolean
   moved?: Set<string>
+  byGroup?: boolean
   onSelect: (table: number) => void
 }
 
@@ -78,7 +80,7 @@ function useLayout(): Layout {
   return wide ? 'wide' : 'tall'
 }
 
-export function HallMap({ tables, guests, assignment, selected, highlighted, moved, onSelect, relay }: MapProps) {
+export function HallMap({ tables, guests, assignment, selected, highlighted, moved, onSelect, relay, byGroup }: MapProps) {
   const layout = useLayout()
   const geo = geometry(relay ? 'wide' : layout, tables)
 
@@ -161,7 +163,7 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mov
               return (
                 <Seat key={i} kind={g ? g.age_group : 'free'}
                   cx={x + ORBIT * Math.cos(a)} cy={y + ORBIT * Math.sin(a)} r={SEAT_R}
-                  moved={!!g && !!moved?.has(g.id)} />
+                  moved={!!g && !!moved?.has(g.id)} color={byGroup && g ? colorOf(groupOf(g)) : undefined} />
               )
             })}
           </g>
