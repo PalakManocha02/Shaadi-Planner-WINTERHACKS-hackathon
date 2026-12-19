@@ -57,7 +57,7 @@ function line(ctx: CanvasRenderingContext2D, a: Projected, b: Projected, color: 
   ctx.stroke()
 }
 
-// Three.js handles the 3D camera, rotation and perspective. For 150 guests,
+// Three.js handles the 3D camera, rotation and perspective. For 400 guests,
 // a single canvas can composite photos, lines and sharp labels without a GPU
 // context, a full-screen bloom pass or a React render per camera movement.
 export class GuestScene {

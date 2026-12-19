@@ -69,6 +69,8 @@ export interface Plan {
   released: string[]
   cancelled: string[]
   added: string[]
+  minimum_moves?: boolean
+  swapped?: boolean
   optimal: boolean
   label: string
   seconds: number

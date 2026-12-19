@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Box, Focus, Layers2, Maximize, Minimize, Minus, Mouse, Plus, Rotate3d, Route, SlidersHorizontal } from 'lucide-react'
 import type { Hop } from './connections'
-import type { Network } from './layout'
+import { buildNetwork } from './layout'
+import type { Guest } from '../types'
 import { GuestScene, type Display } from './scene'
 
 type Location = { x: number; y: number }
@@ -31,7 +32,7 @@ function span(pointers: Map<number, Location>) {
 }
 
 interface GraphProps {
-  network: Network
+  guests: Guest[]
   sample: boolean
   title: string
   selected?: string
@@ -42,7 +43,8 @@ interface GraphProps {
   trace: () => void
 }
 
-export function Graph({ network, sample, title, selected, onOpen, expanded, onExpand, trail, trace }: GraphProps) {
+export function Graph({ guests, sample, title, selected, onOpen, expanded, onExpand, trail, trace }: GraphProps) {
+  const network = useMemo(() => buildNetwork(guests, sample), [guests, sample])
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<GuestScene | null>(null)
   const [zoom, setZoom] = useState(100)

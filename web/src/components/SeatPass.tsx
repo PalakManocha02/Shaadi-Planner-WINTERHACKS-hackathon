@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download } from 'lucide-react'
+import { square } from '../seating'
 import { Dialog } from './Dialog'
 import type { Guest, Table, WeddingView } from '../types'
 
@@ -13,8 +14,7 @@ type Design = {
 }
 
 function directions(t: Table) {
-  return ['Front', 'Middle', 'Back'][t.row - 1] + ' row · ' +
-    ['first', 'second', 'third', 'fourth', 'fifth'][t.col - 1] + ' table from the left facing the stage'
+  return 'Row ' + t.row + ' from the mandap · Table ' + t.col + ' from the left'
 }
 
 // The same drawing is used on screen and in the PNG. Only public wayfinding
@@ -72,7 +72,7 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
   type(date || 'W E D D I N G   D A Y', 147, 16, false, accent)
   type('R E S E R V E D   F O R', 197, 12)
   type(name, 233, 37, true)
-  type('Table ' + table.id, 305, 67, true, accent)
+  type(square(table, tables) + ' · Table ' + table.id, 305, 55, true, accent)
   type(directions(table), 355, 16)
 
   ctx.setLineDash([4, 6])
@@ -82,18 +82,19 @@ function draw(canvas: HTMLCanvasElement, info: Design, theme: typeof themes[numb
   ctx.stroke()
   ctx.setLineDash([])
   for (const x of [0, 540]) dot(x, 391, 21, ink)
-  type('S T A G E', 422, 13)
+  type('M A N D A P', 422, 13)
+  const { row: rows, col: cols } = tables[tables.length - 1]
   for (const t of tables) {
-    const x = 270 + (t.col - 3) * 77, y = 469 + (t.row - 1) * 59
+    const x = 270 + (t.col - (cols + 1) / 2) * (390 / cols), y = 536 + (t.row - (rows + 1) / 2) * (190 / rows)
     const target = table.id === t.id
-    if (target) flower(x, y, 1.35)
-    else dot(x, y, 20, ink + '1a')
-    if (target) dot(x, y, 19, ink)
-    ctx.font = '700 16px "DM Sans Variable", sans-serif'
+    if (target) flower(x, y, .91)
+    else dot(x, y, 17, ink + '1a')
+    if (target) dot(x, y, 16, ink)
+    ctx.font = '700 14px "DM Sans Variable", sans-serif'
     ctx.fillStyle = target ? paper : ink
-    ctx.fillText(String(t.id), x, y + 1)
+    ctx.fillText(square(t, tables), x, y + 1)
   }
-  for (const [x, label] of [[54, 'ENTRANCE'], [486, 'FOOD']] as const) {
+  for (const [x, label] of [[54, 'ENTRANCE'], [486, 'BUFFET']] as const) {
     ctx.save()
     ctx.translate(x, 528)
     ctx.rotate(x === 54 ? -Math.PI / 2 : Math.PI / 2)
@@ -115,7 +116,7 @@ export function SeatPass({ wedding, guest, title, date, close }: {
   const [manual, setManual] = useState(false)
   const [ready, setReady] = useState(false)
   const message = 'Hi ' + guest.name + '! Your seat for ' + title + (date ? ' on ' + date : '') +
-    ' is at Table ' + table.id + '. ' + directions(table) + '. See you there!'
+    ' is at ' + square(table, wedding.tables) + ' (Table ' + table.id + ')' + '. ' + directions(table) + '. See you there!'
   useEffect(() => {
     let mounted = true
     const details = { title, date, name: guest.name, table, tables: wedding.tables, version: wedding.plan.version }

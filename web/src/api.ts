@@ -46,6 +46,8 @@ export const api = {
     call<Preview>('POST', `/weddings/${w.id}/previews`, {
       base_version: w.plan.version, rules, protected: held, release,
     }),
+  swap: (w: WeddingView, a: string, b: string) =>
+    call<Preview>('POST', `/weddings/${w.id}/previews`, { base_version: w.plan.version, swap: [a, b] }),
   apply: (w: WeddingView, token: string) =>
     call<WeddingView>('POST', `/weddings/${w.id}/apply`, { base_version: w.plan.version, token }),
   undo: (w: WeddingView) =>

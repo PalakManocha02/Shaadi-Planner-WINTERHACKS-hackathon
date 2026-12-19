@@ -1,4 +1,3 @@
-@import '@fontsource-variable/fraunces';
 
 .nav-twists, .nav-twists[aria-pressed=true] { color: #ffd290 }
 .nav-twists[aria-pressed=true]::after { background: #ffd290; box-shadow: 0 -2px 9px #ffbf6745 }

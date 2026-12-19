@@ -1,3 +1,4 @@
+import { GUEST_LIMIT } from '../seating'
 import type { Guest, Request, Rule, RuleType, Suggestion, WeddingView } from '../types'
 
 export type Draft = {
@@ -39,7 +40,7 @@ export function toRule(d: Draft): Request {
 export function complete(d: Draft) {
   if (d.issue || !d.first) return false
   if (pair(d.type)) return d.second && d.first !== d.second
-  return d.type !== 'add' || (Number.isInteger(d.count) && d.count > 0 && d.count <= 150)
+  return d.type !== 'add' || (Number.isInteger(d.count) && d.count > 0 && d.count <= GUEST_LIMIT)
 }
 
 export function describe(rule: Rule, guests: Guest[]) {
@@ -62,7 +63,7 @@ export function stories(w: WeddingView, guests: Guest[]): Scenario[] {
   const families = new Set(guests.map(g => g.family))
   const sample = w.sample && ['Gupta', 'Mehra', 'Verma', 'Sharma'].every(f => families.has(f))
   const family = sample ? 'Mehra' : guests[0].family
-  const late = draft('add', familyKey(family), '', Math.min(150, 1 + w.tables.reduce((n, t) => n + t.capacity, 0) - guests.length))
+  const late = draft('add', familyKey(family), '', Math.min(GUEST_LIMIT, 1 + w.tables.reduce((n, t) => n + t.capacity, 0) - guests.length))
   const friends = guests.flatMap(g => guests.filter(o => a[g.id] !== a[o.id] &&
     (g.links.includes(o.id) || (g.tags.includes('college') && o.tags.includes('college'))))
     .map(o => [g, o]))

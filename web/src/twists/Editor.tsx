@@ -1,3 +1,4 @@
+import { GUEST_LIMIT, square } from '../seating'
 import { LockKeyhole, Plus, Trash2, X } from 'lucide-react'
 import type { Guest, RuleType, WeddingView } from '../types'
 import { activeRules, describe, draft, familyKey, pair, type Draft } from './scenarios'
@@ -63,7 +64,7 @@ export function RulesEditor({ wedding, guests, rules, change, release, setReleas
             choices={r.choices?.[0]} guests={guests} wedding={wedding} onChange={first => edit({ first })}/>
           {pair(r.type) && <Target label={'Second target ' + (i + 1)} value={r.second} families={false}
             choices={r.choices?.[1]} guests={guests} wedding={wedding} onChange={second => edit({ second })}/>}
-          {r.type === 'add' && <input type="number" min={1} max={150} value={r.count || ''} aria-label="Extra guests"
+          {r.type === 'add' && <input type="number" min={1} max={GUEST_LIMIT} value={r.count || ''} aria-label="Extra guests"
             onChange={e => edit({ count: Number(e.target.value) })}/>}
           {r.type === 'near' && <select value={r.zone} aria-label="Area" onChange={e => edit({ zone: e.target.value as Draft['zone'] })}>
             <option value="entrance">Entrance</option><option value="food">Food</option>
@@ -97,7 +98,7 @@ export function Holds({ held, guests, wedding, setHeld }: {
       <option value="" disabled>Choose a guest or table</option>
       <optgroup label="Entire table">{wedding.tables.map(t =>
         <option key={t.id} value={'table-' + t.id}
-          disabled={!guests.some(g => wedding.plan.assignment[g.id] === t.id && !held.includes(g.id))}>Table {t.id}</option>)}</optgroup>
+          disabled={!guests.some(g => wedding.plan.assignment[g.id] === t.id && !held.includes(g.id))}>{square(t, wedding.tables)} · Table {t.id}</option>)}</optgroup>
       <optgroup label="Guests">{guests.filter(g => !held.includes(g.id)).map(g =>
         <option key={g.id} value={g.id}>{g.name} · Table {wedding.plan.assignment[g.id]}</option>)}</optgroup>
     </select>

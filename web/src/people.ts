@@ -1,7 +1,7 @@
 import type { Guest } from './types'
 
 export const circles = ["Bride's family", "Groom's family", "Friends", "Family friends", "Colleagues"]
-const colors = ['#fa83b4', '#6ca8ff', '#ae8bff', '#50dec0', '#ffb665', '#f57b76', '#a7d97c', '#74d4fb']
+const colors = ['#f39786', '#8ac8b7', '#efc16d', '#90bceb', '#b5a3e2', '#f57b76', '#a7d97c', '#74d4fb']
 
 export function groupOf(g: Guest) {
   return g.group || (g.side === 'bride' ? circles[0] : g.side === 'groom' ? circles[1] : 'Other')
