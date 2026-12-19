@@ -4,6 +4,11 @@
 .hall-map.wide .hall-table-number { font-size: 30px }
 .hall-map.tall .hall-zone-label { font-size: 34px }
 .hall-map.tall .hall-table-number { font-size: 40px }
+.seat-key .key-gap { width: 1px; height: 18px; background: var(--line); margin: 0 4px }
+.match-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.filter-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 7px;
+  border: 1px solid #534870; background: #2b2342; color: #ceb7ff; font-size: 14px }
+.filter-chip svg { width: 14px }
 .hall-targets { position: absolute; top: 0; left: 0; transform-origin: top left; will-change: transform }
 .seating .view-heading > div:first-child { margin-right: auto }
 .seating .view-heading .relay-launch { margin-left: 0 }

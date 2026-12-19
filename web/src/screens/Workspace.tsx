@@ -241,7 +241,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         </div>}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
         {view === 'map' && <Seating key={wedding.plan.version} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
-          title={event.name} date={event.date ? date : ''}
+          title={event.name} date={event.date ? date : ''} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           update={w => { onUpdate(w); setSession(0); setStart(undefined) }} />}
         {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
@@ -249,7 +249,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
             onUpdate={w => { onUpdate(w); filter() }} />
         </div>}
         </Suspense>
-        {(group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
+        {view !== 'map' && (group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
         {message && <div className="toast" role="status">{message}<button className="icon" aria-label="Dismiss" onClick={() => setMessage('')}><X /></button></div>}
       </div>
       {modal === 'import' && <StartScreen onOpen={onOpen} close={() => show(null)} />}

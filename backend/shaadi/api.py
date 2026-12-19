@@ -23,7 +23,8 @@ from threading import Lock
 from typing import Any, Callable, Protocol
 
 from .guests_csv import parse_guest_csv
-from .models import AGE_GROUPS, MAX_GUESTS, Guest, Rule, Table
+from .hall import NEAR_DANCE_FLOOR
+from .models import AGE_GROUPS, HALL_COLUMNS, HALL_ROWS, MAX_GUESTS, Guest, Rule, Table
 from .wedding import Move, NoPlan, Plan, StalePlan, Wedding
 
 RULE_TYPES = {"cancel", "add", "apart", "together", "near"}
@@ -107,7 +108,9 @@ def wedding_from_dict(d: dict) -> Wedding:
         id=d["id"],
         sample=d.get("sample", False),
         guests=[Guest(**{**g, "links": list(g.get("links", []))}) for g in d["guests"]],
-        tables=[Table(**t) for t in d["tables"]],
+        # Weddings saved before the dance floor existed get it from the preset hall.
+        tables=[Table(**{"near_dance_floor": len(d["tables"]) == HALL_ROWS * HALL_COLUMNS
+                         and t["id"] in NEAR_DANCE_FLOOR, **t}) for t in d["tables"]],
         rules=[Rule(**r) for r in d["rules"]],
         plans=plans,
     )
