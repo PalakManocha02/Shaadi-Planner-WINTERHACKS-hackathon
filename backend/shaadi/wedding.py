@@ -146,7 +146,17 @@ class Wedding:
         if base_version != self.plan.version:
             raise StalePlan(f"The plan is now version {self.plan.version}")
         new_rules = [r for r in new_rules if r.status == "approved"]
+        departing = {f.lower() for r in new_rules if r.type == "cancel" for f in r.families}
+        if any(f.lower() in departing for r in new_rules if r.type == "add" for f in r.families):
+            raise ValueError("A family is both cancelling and bringing extras. Choose one request.")
         guests, cancelled, added = apply_roster(self.guests, new_rules)
+        attending = {g.id: g.family.lower() for g in guests if g.status == "coming"}
+        for r in new_rules:
+            if r.type in ("near", "together", "apart") and (
+                not set(r.guests) <= attending.keys()
+                or any(f.lower() not in attending.values() for f in r.families)
+            ):
+                raise ValueError("A seating request includes someone who is cancelling. Check the requests.")
         active = {r.id for r in self.rules if r.status == "approved"
                   and r.type in ("near", "together", "apart")}
         if not set(release) <= active:

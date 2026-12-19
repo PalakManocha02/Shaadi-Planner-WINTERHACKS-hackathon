@@ -48,6 +48,10 @@ def test_failed_rehearsals_leave_the_wedding_untouched():
         ({"rules": [{"type": "cancel", "guests": ["g1"]}], "protected": ["g1"]}, 400),
         ({"rules": [{"type": "apart", "guests": ["g1", "g6"]}], "protected": ["g1", "g6"]}, 422),
         ({"rules": [{"type": "cancel", "guests": ["g999"]}]}, 400),
+        ({"rules": [{"type": "add", "families": ["Gupta"], "count": 4},
+                    {"type": "cancel", "families": ["Gupta"]}]}, 400),
+        ({"rules": [{"type": "cancel", "families": ["Sharma"]},
+                    {"type": "together", "guests": ["g1", "g6"]}]}, 400),
         ({"rules": [{"type": "apart", "guests": ["g1"], "families": ["Sharma"]}]}, 400),
         ({"rules": [], "release": ["missing"]}, 400),
     ]:

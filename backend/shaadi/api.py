@@ -192,7 +192,8 @@ def _rule_from_client(d: Any, n: int, w: Wedding) -> Rule:
     if not isinstance(names, list) or not all(isinstance(s, str) for s in names):
         raise ValueError("Check the guest names.")
     if d["type"] == "add":
-        if len(families) != 1 or guests or not 1 <= (count or len(names)) <= 150 or len(names) > (count or len(names)):
+        size = count or len(names)
+        if len(families) != 1 or guests or not 1 <= size <= 150 or len(names) > size:
             raise ValueError("Choose one family and a valid number of new guests.")
     else:
         active = {g.id: g.family.lower() for g in w.coming()}
