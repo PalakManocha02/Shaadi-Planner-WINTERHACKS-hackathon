@@ -18,7 +18,7 @@ def test_alternate_endings_exact_apply_and_undo():
     status, first = handle("POST", url + "/previews", body, store)
     assert status == 200
     candidate = first["wedding"]
-    assert len(candidate["plan"]["assignment"]) == 139
+    assert len(candidate["plan"]["assignment"]) == 399
     assert candidate["previous_assignment"] == original["plan"]["assignment"]
     gid = candidate["plan"]["moves"][0]["guest_id"]
     status, second = handle("POST", url + "/previews", {**body, "protected": [gid]}, store)
@@ -44,7 +44,7 @@ def test_failed_rehearsals_leave_the_wedding_untouched():
     store = MemoryStore()
     url, original = create(store)
     for changes, status in [
-        ({"rules": [{"type": "add", "families": ["Gupta"], "count": 11}]}, 422),
+        ({"rules": [{"type": "add", "families": ["Gupta"], "count": 1}]}, 422),
         ({"rules": [{"type": "cancel", "guests": ["g1"]}], "protected": ["g1"]}, 400),
         ({"rules": [{"type": "apart", "guests": ["g1", "g6"]}], "protected": ["g1", "g6"]}, 422),
         ({"rules": [{"type": "cancel", "guests": ["g999"]}]}, 400),

@@ -23,7 +23,7 @@ from threading import Lock
 from typing import Any, Callable, Protocol
 
 from .guests_csv import parse_guest_csv
-from .models import AGE_GROUPS, Guest, Rule, Table
+from .models import AGE_GROUPS, MAX_GUESTS, Guest, Rule, Table
 from .wedding import Move, NoPlan, Plan, StalePlan, Wedding
 
 RULE_TYPES = {"cancel", "add", "apart", "together", "near"}
@@ -181,8 +181,8 @@ def _rule_from_client(d: Any, n: int, w: Wedding) -> Rule:
     if not isinstance(d, dict) or not isinstance(d.get("type"), str) or d["type"] not in RULE_TYPES:
         raise ValueError("Each rule needs a type: cancel, add, apart, together or near.")
     count = d.get("count")
-    if count is not None and (type(count) is not int or not 0 < count <= 150):
-        raise ValueError("A rule's count must be a whole number from 1 to 150.")
+    if count is not None and (type(count) is not int or not 0 < count <= MAX_GUESTS):
+        raise ValueError(f"A rule's count must be a whole number from 1 to {MAX_GUESTS}.")
     if d["type"] == "near" and d.get("zone") not in ("entrance", "food"):
         raise ValueError("A near rule's zone must be entrance or food.")
 
@@ -193,7 +193,7 @@ def _rule_from_client(d: Any, n: int, w: Wedding) -> Rule:
         raise ValueError("Check the guest names.")
     if d["type"] == "add":
         size = count or len(names)
-        if len(families) != 1 or guests or not 1 <= size <= 150 or len(names) > size:
+        if len(families) != 1 or guests or not 1 <= size <= MAX_GUESTS or len(names) > size:
             raise ValueError("Choose one family and a valid number of new guests.")
     else:
         active = {g.id: g.family.lower() for g in w.coming()}

@@ -1,4 +1,4 @@
-"""The sample wedding: 140 invented guests for 15 tables of 10.
+"""The sample wedding: 400 fictional guests at 40 tables.
 
 Built for the main scenario: Chachaji's family of 6 (the Guptas) can cancel,
 the Mehras can bring 5 more, and the Sharmas and Vermas can be kept apart.
@@ -72,6 +72,25 @@ FAMILIES: list[tuple[str, str, list[str]]] = [
 
 AGE = {"e": "elder", "a": "adult", "c": "child", "i": "infant"}
 
+# The two chess clubs host visiting families together. Rotate through given
+# names so that relatives and their tablemates have distinct full names.
+CLUBS = [
+    ("Chennai", "groom",
+     "Krishnan Pillai Anand Bala Subramaniam Gopal Prasad Kumar Rajan Raoji "
+     "Raman Shankar Sundar Prakash Mani Murthy Vasan Naidu Babu Sinha "
+     "Nath Dutta Pai Dasgupta Rangan",
+     "Veda Sohan Tejas Amala Siddharth Lavanya Naveen Sita Rishi Leela "
+     "Akhil Swati Shreya Jatin Lakshya Meera Surya Radha Arun Uma "
+     "Parth Charu Vijay Devika Deepa"),
+    ("Budapest", "bride",
+     "Nagy Tóth Kovács Szabó Horváth Varga Kiss Molnár Németh Farkas "
+     "Balogh Papp Lakatos Takács Juhász Mészáros Oláh Simon Rácz Fekete "
+     "Szilágyi Török Gál Barta Kocsis",
+     "Áron Emma Márton Nóra Dániel Adél Bence Dóra Zoltán Eszter "
+     "Júlia Levente Luca László Réka Miklós Anna Imre Petra István "
+     "Borbála Máté Zsófia Attila Éva"),
+]
+
 
 def sample_rows() -> list[dict[str, str]]:
     rows = []
@@ -87,6 +106,20 @@ def sample_rows() -> list[dict[str, str]]:
                 "mobility_need": "yes" if mob == "y" else "no",
                 "tags": tags,
             })
+    for family, names in [("Sen", "Pia Raj"), ("Roy", "Maya Adil"), ("Shah", "Amit Rina"),
+                          ("Mitra", "Ravi Asha"), ("Bose", "Indu Anuj")]:
+        for name in names.split():
+            rows.append(dict(name=f"{name} {family}", family=family, known_as="", side="bride",
+                             age_group="adult", mobility_need="no", tags="chess club"))
+    for city, side, surnames, first in CLUBS:
+        names = first.split()
+        for i, family in enumerate(surnames.split()):
+            for j, age in enumerate(("elder" if i % 4 == 0 else "adult", "adult", "adult",
+                                     "adult", "child" if i % 3 == 0 else "adult")):
+                name = names[(i * 7 + j) % len(names)]
+                tags = city.lower() + (";chess club" if j < 2 else "")
+                rows.append(dict(name=f"{name} {family}", family=family, known_as="", side=side,
+                                 age_group=age, mobility_need="no", tags=tags))
     return rows
 
 
@@ -113,9 +146,12 @@ def sample_profiles(guests: list[Guest]) -> None:
         "Family friends": {"Iyer", "Joshi", "Patel", "Tiwari"},
         "Colleagues": {"Chopra", "Saxena", "Menon", "Das"},
     }
+    club_groups = {family: ["Family friends", "Friends", "Colleagues",
+                            "Bride's family" if side == "bride" else "Groom's family"][i % 4]
+                   for _, side, surnames, _ in CLUBS for i, family in enumerate(surnames.split())}
     for guest in guests:
         guest.group = next((group for group, families in groups.items()
-                            if guest.family in families), "Friends")
+                            if guest.family in families), club_groups.get(guest.family, "Friends"))
         if guest.known_as:
             guest.tags.append("vip")
         if guest.family in {"Iyer", "Mehra", "Bhatia", "Nair", "Gupta"}:

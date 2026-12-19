@@ -10,8 +10,9 @@ from typing import Literal
 AgeGroup = Literal["infant", "child", "adult", "elder"]
 AGE_GROUPS: tuple[str, ...] = ("infant", "child", "adult", "elder")
 
-MAX_GUESTS = 150
+HALL_ROWS, HALL_COLUMNS = 5, 8
 TABLE_CAPACITY = 10
+MAX_GUESTS = HALL_ROWS * HALL_COLUMNS * TABLE_CAPACITY
 
 
 @dataclass

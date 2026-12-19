@@ -1,30 +1,42 @@
-"""Solve the sample wedding once and save the plan, so the demo hall is the
-same on every visit. Retries until the Sharmas and Vermas share a table, the
-starting point of the main scenario. Run from the repo root:
-
-    .venv/bin/python scripts/freeze_sample_plan.py
-"""
+"""Rebuild the fictional 400-person CSV and its curated starting board."""
+from collections import defaultdict
 import json
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
 
 from shaadi.guests_csv import parse_guest_csv  # noqa: E402
 from shaadi.hall import preset_hall  # noqa: E402
-from shaadi.sample import SAMPLE_PLAN_PATH, sample_csv  # noqa: E402
-from shaadi.solver import solve  # noqa: E402
+from shaadi.sample import CLUBS, SAMPLE_PLAN_PATH, sample_csv  # noqa: E402
 
-guests = parse_guest_csv(sample_csv()).guests
-fam = {g.id: g.family for g in guests}
-for attempt in range(10):
-    r = solve(guests, preset_hall(), [])
-    assert r.ok and r.optimal
-    tables = lambda f: {t for gid, t in r.assignment.items() if fam[gid] == f}  # noqa: E731
-    if tables("Sharma") & tables("Verma"):
-        SAMPLE_PLAN_PATH.write_text(json.dumps(
-            {"assignment": r.assignment, "scores": r.scores}, indent=1) + "\n")
-        print(f"saved after {attempt + 1} solve(s): {r.scores}")
-        break
-else:
-    sys.exit("Sharmas and Vermas never shared a table")
+csv = sample_csv()
+parsed = parse_guest_csv(csv)
+assert parsed.ok and not parsed.duplicates
+families = defaultdict(list)
+for guest in parsed.guests:
+    families[guest.family].append(guest.id)
+
+# Leave a step-free destination when the Guptas cancel. Seat the Agarwal
+# family across two tables, keeping their infant with a parent.
+agarwal = families["Agarwal"]
+families["Agarwal"] = agarwal[:2] + agarwal[3:11]
+families["Agarwal2"] = [agarwal[2], agarwal[11]]
+hosts = {
+    1: "Sharma Verma", 2: "Malhotra", 7: "Bansal Roy", 8: "Singh Rao",
+    9: "Gupta Menon", 10: "Chopra Mehra", 16: "Reddy Saxena",
+    17: "Agarwal", 24: "Joshi Sethi Desai Gill", 25: "Patel Agarwal2",
+    32: "Iyer Das", 33: "Khanna Shah Nair", 34: "Bhatia Mitra Bose",
+    39: "Tiwari Thomas Kohli Khan", 40: "Kapoor Sen",
+}
+visitors = iter(zip(*(club[2].split() for club in CLUBS), strict=True))
+assignment = {}
+for table in preset_hall():
+    names = hosts[table.id].split() if table.id in hosts else next(visitors)
+    seats = [gid for family in names for gid in families[family]]
+    assert len(seats) == table.capacity, (table.id, names)
+    assignment.update(dict.fromkeys(seats, table.id))
+assert set(assignment) == {g.id for g in parsed.guests}
+SAMPLE_PLAN_PATH.write_text(json.dumps({"assignment": assignment}, indent=1) + "\n")
+(ROOT / "data/sample_wedding.csv").write_text(csv, encoding="utf-8")
