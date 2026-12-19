@@ -134,6 +134,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
               {alert}
               {nothing && <div className="no-change" role="status">
                 <p><strong>I didn't find a seating change here.</strong> Nothing was changed.</p>
+                {readBy(nothing) && <p className="read-by">{readBy(nothing)}</p>}
                 {!!nothing.not_handled?.length && <NotHandledList items={nothing.not_handled}/>}
                 {!!nothing.examples?.length && <>
                   <p>Try a message like one of these:</p>
@@ -147,9 +148,10 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
                   guests[0].name + ' near the entrance. Add 2 to ' + guests[0].family + '.')}>Try an example</button>
                 <button className="quiet" disabled={!text.trim() || !!busy} onClick={() => run('Reading…', async () => {
                   const reading = await api.interpret(w, text)
+                  if (reading.unreadable) throw new Error((reading.error ?? "I couldn't read this message.") + ' Nothing was changed.')
                   if (!reading.drafts.length) { setNothing(reading); return }
                   open({ title: 'Family chat', caption: 'Check each request. Answer any questions, and uncheck anything you want to skip.',
-                    rules: reading.drafts.map(fromMessage), notHandled: reading.not_handled })
+                    rules: reading.drafts.map(fromMessage), notHandled: reading.not_handled, readBy: readBy(reading) })
                 })}>{busy ? progress : <>Review requests<ArrowRight/></>}</button>
               </div>
             </div>
@@ -194,6 +196,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
           <div className="projection"><Ripple wedding={w} pass={pass}/></div>
         </div> : scene && <div className="studio">
           <div className="review-panel">
+            {scene.readBy && <p className="read-by">{scene.readBy}</p>}
             {!!scene.notHandled?.length && <NotHandledList items={scene.notHandled}/>}
             <fieldset disabled={!!busy}>
               <RulesEditor guests={sorted} wedding={w} rules={scene.rules}
@@ -244,4 +247,10 @@ function NotHandledList({ items }: { items: { source: string; reason: string }[]
     <h3>Not handled</h3>
     <ul>{items.map(n => <li key={n.source}><span className="quote">“{n.source}”</span> {n.reason}</li>)}</ul>
   </div>
+}
+
+function readBy(r: MessageReading) {
+  if (r.reader === 'bedrock') return 'Read by Amazon Nova on AWS Bedrock. You approve every rule before anything moves.'
+  if (r.fallback) return r.fallback
+  return r.reader === 'phrasebook' ? 'Read offline by the phrasebook.' : ''
 }

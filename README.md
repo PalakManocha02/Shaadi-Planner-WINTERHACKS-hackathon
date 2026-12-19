@@ -14,9 +14,9 @@ why the changes won't fit.
 The app opens **Grandmaster Hall**, the invented wedding of
 **Kavin Raghavan & Lilla Fodor**. The 400 invented guests include chess clubs
 from Chennai and Budapest. No real wedding is implied. The graph, guest list, hall and
-**Plot twists** share the same guest profiles and seating plan. An offline
-phrasebook turns short English and Hinglish requests into editable suggestions.
-The seating solver runs locally. No model key is required.
+**Plot twists** share the same guest profiles and seating plan. Amazon Nova on AWS
+Bedrock turns English and Hinglish messages into editable suggestions, with an
+offline phrasebook as the fallback. The seating solver runs locally.
 
 > **Every guest in this repo is invented.** Please don't upload real guest data.
 
@@ -74,8 +74,33 @@ it came from:
   here” and offers two example messages.
 - Groups such as “her college friends” use the guests' tags.
 
-The phrasebook runs offline and sends no data to a model. It never picks a
-table or changes the plan; you approve every rule first.
+Messages are read by **Amazon Nova Lite on AWS Bedrock**, through Strands
+Agents. The model only splits the message into requests and copies names as
+written. Code then matches those names against the guest list, so the model
+never picks a guest or a table. A name or a zone the message doesn't contain
+is dropped, and you approve every rule before anyone moves. Output that doesn't
+fit the rules format is retried once, then shown as “I couldn't read this
+message”. If Bedrock is unavailable, the offline phrasebook answers instead
+and the screen says so.
+
+### Bedrock setup
+
+The account needs Bedrock in `ap-south-1` (Mumbai). Amazon Nova needs no
+Marketplace agreement, so it works on the AWS Free plan.
+
+```sh
+aws login                                  # region ap-south-1
+uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
+```
+
+| Setting | Default | |
+|---|---|---|
+| `SHAADI_MODEL_ID` | `apac.amazon.nova-lite-v1:0` | any Bedrock model or inference profile |
+| `AWS_REGION` | `ap-south-1` | |
+| `SHAADI_READER` | `bedrock` | `phrasebook` runs fully offline |
+
+No AWS keys live in the browser or the repo: the API calls Bedrock with your
+local login, or with its IAM role once deployed.
 
 The local API keeps up to 64 previews for 30 minutes. A competing edit
 invalidates older previews. Reload the wedding to start from the latest plan.
@@ -230,7 +255,8 @@ mark is 36 exactly right with no unclear name guessed. The cases live in
 `backend/tests/data/messages_40.json`, and `pytest` enforces the pass mark.
 
 ```sh
-cd backend && python -m shaadi.message_eval
+cd backend && python -m shaadi.message_eval            # offline phrasebook: 40/40
+SHAADI_LIVE_BEDROCK=1 python -m pytest tests/test_agent.py   # Amazon Nova Lite: 39/40
 ```
 
 ```sh
@@ -244,7 +270,7 @@ uv run --with playwright python scripts/check_twists.py --url http://localhost:5
 - [x] F2 First seating plan
 - [x] F3 Visual hall map
 - [x] F4 Message to rules: offline phrasebook, 40/40 on the PRD message tests
-- [ ] Bedrock message agent (waiting on an AWS account; the phrasebook stays as the offline fallback)
+- [x] Bedrock message agent: Strands + Amazon Nova Lite, 39/40 on the PRD message tests, phrasebook fallback
 - [x] F5 Rule approval
 - [x] F6 Re-seating with fewest moves (solver)
 - [x] F7 Change summary (screen)
