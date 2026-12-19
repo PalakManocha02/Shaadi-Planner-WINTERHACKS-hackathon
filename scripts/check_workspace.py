@@ -74,7 +74,9 @@ def check(page, url):
     button("Confirm swap").click()
     expect(page.locator(".table-details")).to_contain_text("Nikhil Malhotra")
     page.reload()
-    button("Undo swap").click()
+    with page.expect_response(lambda r: "/undo" in r.url):
+        button("Undo swap").click()
+    page.wait_for_timeout(500)  # undo re-selects the restored table; let that settle on a real network
     page.locator('[data-square="A5"]').click()
     expect(page.locator(".table-details")).to_contain_text("Riya Sharma")
     button("Graph view").click()

@@ -16,7 +16,14 @@ The app opens **Grandmaster Hall**, the invented wedding of
 from Chennai and Budapest. No real wedding is implied. The graph, guest list, hall and
 **Plot twists** share the same guest profiles and seating plan. Amazon Nova on AWS
 Bedrock turns English and Hinglish messages into editable suggestions, with an
-offline phrasebook as the fallback. The seating solver runs locally.
+offline phrasebook as the fallback.
+
+**Live on AWS:** [main.d1zz54rx9mnj6.amplifyapp.com](https://main.d1zz54rx9mnj6.amplifyapp.com).
+The web app is hosted on Amplify. The API runs on API Gateway and Lambda, with
+the OR-Tools solver in a container image. Weddings are stored in DynamoDB, and
+messages are read by Amazon Nova on Bedrock, all in ap-south-1 (Mumbai). The
+first request after the app has been idle takes about 10 seconds while Lambda
+starts up.
 
 > **Every guest in this repo is invented.** Please don't upload real guest data.
 
@@ -145,7 +152,7 @@ Both redraw on interaction, resize or data changes. The graph caches its
 layout and node artwork. [Sample portraits](docs/sample-portraits.md) stay
 local and only appear on the fictional wedding.
 
-## Planned architecture
+## Architecture
 
 The model interprets, the planner approves and the solver decides.
 
@@ -155,7 +162,7 @@ The model interprets, the planner approves and the solver decides.
 | API | API Gateway and Lambda | Checks input and saves results |
 | Message agent | Strands Agents with a Bedrock model | Drafts rules and questions; never picks a table |
 | Solver | OR-Tools CP-SAT in a Lambda container image | Builds plans and finds clashes |
-| Storage | DynamoDB | Guests, rules and every plan version |
+| Storage | DynamoDB | Guests, rules and plan versions; weddings deleted 7 days after creation |
 
 ### Seating rules
 
@@ -190,9 +197,14 @@ backend/shaadi/        solver and rules core (no AWS dependency)
   wedding.py           plan versions, moves and reasons
   api.py               framework-free API handlers
   messages.py          local English and Hinglish phrase matching
+  agent.py             Strands + Amazon Nova message agent on Bedrock
+  dynamo_store.py      DynamoDB storage for Lambda (7-day expiry)
+backend/lambda_handler.py  AWS Lambda entry point (API Gateway HTTP API)
+backend/Dockerfile     Lambda container image (built in AWS by CodeBuild)
 backend/server.py      standalone local API with in-memory storage
 backend/dev.py         local API and web app launcher
 backend/tests/         solver, CSV and API tests from the PRD
+deploy/                CloudFormation stacks and deploy.sh for AWS
 web/                   React workspace, Three.js graph, guest list and seating maps
 data/                  sample wedding and CSV template
 scripts/               freeze_sample_plan.py
@@ -264,6 +276,31 @@ uv run --with playwright python scripts/check_workspace.py --url http://localhos
 uv run --with playwright python scripts/check_twists.py --url http://localhost:5173/
 ```
 
+To check the deployed site, point both checks at it. `check_twists.py` also needs `--api <ApiUrl>/api`,
+because the deployed API is on a different host from the site.
+
+## Deploy to AWS
+
+`deploy/deploy.sh` deploys everything to ap-south-1. It needs the AWS CLI v2
+signed in (`aws login`), Node.js, `zip` and `curl`. It does not need Docker:
+CodeBuild builds the API image inside AWS.
+
+```sh
+./deploy/deploy.sh                 # full deploy, about 8 minutes
+SKIP_IMAGE=1 ./deploy/deploy.sh    # web app or stack changes only
+```
+
+| Step | What it does |
+|---|---|
+| `deploy/bootstrap.yaml` | ECR repository, S3 bucket for build sources (7-day expiry), CodeBuild ARM project, Amplify app |
+| Image | Zips `backend/`, uploads it to S3, and CodeBuild builds and pushes the arm64 Lambda image |
+| `deploy/app.yaml` | DynamoDB table with TTL, Lambda (2 GB, 29 s), API Gateway HTTP API (10 req/s, burst 20; CORS for the site only) |
+| Web app | `vite build` with `VITE_API_BASE=<ApiUrl>/api`, then an Amplify manual deployment |
+
+The Lambda role can only read and write its own table, write its own logs, and
+call Nova Lite. No AWS keys are in the browser or in this repo. A $5 monthly AWS
+budget alert is set on the account.
+
 ## Progress
 
 - [x] F1 Guest list upload
@@ -275,3 +312,4 @@ uv run --with playwright python scripts/check_twists.py --url http://localhost:5
 - [x] F6 Re-seating with fewest moves (solver)
 - [x] F7 Change summary (screen)
 - [x] F8 Clash explanation (solver)
+- [x] Deployed on AWS: Amplify, API Gateway, Lambda container, DynamoDB, Bedrock

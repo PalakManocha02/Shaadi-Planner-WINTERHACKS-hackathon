@@ -8,7 +8,9 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
-def check(page, url):
+def check(page, url, api=None):
+    api = (api or url.rstrip("/") + "/api").rstrip("/")
+
     def button(name):
         return page.get_by_role("button", name=name, exact=True)
 
@@ -16,7 +18,7 @@ def check(page, url):
         button(name).click()
 
     def live():
-        return page.request.get(url.rstrip("/") + "/api/weddings/" + page.url.split("/")[-1]).json()
+        return page.request.get(api + "/weddings/" + page.url.split("/")[-1]).json()
 
     def preview():
         with page.expect_response("**/previews") as response:
@@ -122,7 +124,7 @@ def check(page, url):
 
     # A second tab changes the wedding while we are still reviewing.
     guest = {**restored["guests"][0], "notes": "Seat pass collected"}
-    updated = page.request.post(url.rstrip("/") + "/api/weddings/" + restored["id"] + "/guests",
+    updated = page.request.post(api + "/weddings/" + restored["id"] + "/guests",
                                 data={"guest": guest, "base_version": restored["plan"]["version"]})
     assert updated.ok
     click("Apply this plan")
@@ -161,6 +163,7 @@ def check(page, url):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://localhost:5173/")
+    parser.add_argument("--api", help="API base when it is not <url>/api, e.g. the deployed API Gateway URL + /api")
     args = parser.parse_args()
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True)
@@ -168,7 +171,7 @@ if __name__ == "__main__":
         page.set_default_timeout(18000)
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        check(page, args.url)
+        check(page, args.url, args.api)
         assert not errors, errors
         browser.close()
         print("Plot twists, Small world, seat passes and photo relay passed")
