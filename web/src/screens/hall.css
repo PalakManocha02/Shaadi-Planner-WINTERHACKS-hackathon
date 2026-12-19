@@ -1,0 +1,60 @@
+/* Seating map additions on top of screens.css: 3D table targets, the table
+   panel's swap controls, focus and print. */
+.hall-map.wide .hall-zone-label { font-size: 24px }
+.hall-map.wide .hall-table-number { font-size: 30px }
+.hall-map.tall .hall-zone-label { font-size: 34px }
+.hall-map.tall .hall-table-number { font-size: 40px }
+.hall-targets { position: absolute; top: 0; left: 0; transform-origin: top left; will-change: transform }
+.seating .view-heading > div:first-child { margin-right: auto }
+.seating .view-heading .relay-launch { margin-left: 0 }
+.seating .view-heading .quiet { font-size: 13px; min-width: 37px; padding: 0 12px }
+.seating .view-heading .focus-toggle { padding: 0 }
+.print-plan span { margin-left: 2px }
+
+.table-details-head { display: flex; align-items: center; gap: 2px }
+.table-details-head h2 { margin-right: auto }
+.table-details-head .icon { width: 30px; height: 30px; color: var(--secondary) }
+.guest-list li { display: flex; align-items: center; border-radius: 8px }
+.guest-list li > button:first-child { flex: 1; min-width: 0 }
+.guest-list .swap { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; color: var(--muted) }
+.guest-list .swap:hover { color: #ceb7ff; background: none }
+.guest-list .swap:disabled { opacity: .35 }
+.guest-list .swap svg { width: 16px }
+
+.swap-hint { display: flex; align-items: center; gap: 10px; margin: 0 30px 12px; padding: 8px 12px;
+  border-radius: 9px; background: #2b2342; border: 1px solid #4b3d70; color: #e4dafd; font-size: 14px }
+.swap-hint > svg { width: 17px; flex: none; color: #ceb7ff }
+.swap-hint button { margin-left: auto }
+.swap-row { display: flex; align-items: center; gap: 10px; color: #ceb7ff; font-size: 15px; margin-bottom: 14px }
+.swap-row b { margin-right: auto; color: var(--text, #f1eff8); font-weight: 500; overflow-wrap: anywhere }
+.swap-row svg { width: 16px }
+
+@media (max-width: 1100px) {
+  .table-details { position: absolute; inset: 0 0 0 auto; z-index: 3; width: min(330px, 91vw); border-radius: 0; box-shadow: -10px 0 50px #0007 }
+}
+@media (max-width: 730px) {
+  .seating .view-heading { display: flex; flex-wrap: wrap }
+  .print-plan span { display: none }
+  .swap-hint { margin: 0 10px 10px }
+}
+
+@media print {
+  @page { size: A4 landscape; margin: 12mm }
+  :root { color-scheme: light; background: white }
+  body, .workspace, .content, .seating, .hall-grid, .hall-main {
+    display: block !important; height: auto; overflow: visible; background: white; color: black;
+    padding: 0; min-height: auto;
+  }
+  .seating { --white: #fff; --line-strong: #555; --blush: #ece6f8; --maroon: #4b2a8a; --petal: #6f5aa8;
+    --sindoor: #127f6c; --rose: #c2577c; --ink: #111 }
+  .hall-zone-label, .hall-table-number { fill: #111 }
+  .sidebar, header, .table-details, .view-heading, .photo-relay, .toast, .swap-hint, .twist-host,
+  .error, .active-filter, .hall-main > p { display: none !important }
+  .hall-main { text-align: center; break-after: page }
+  .print-title { font-size: 19pt; margin-bottom: 4mm }
+  .hall-map { width: 250mm; max-height: none; print-color-adjust: exact }
+  .seat-key { print-color-adjust: exact; color: black }
+  .directory { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6mm 4mm }
+  .directory section { break-inside: avoid; padding-block: 4mm; border-top: 1px solid #bbb; font-size: 10.5pt; line-height: 1.55; overflow-wrap: anywhere }
+  .directory h2 { font-size: 13pt; margin-bottom: 1mm }
+}

@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from shaadi.guests_csv import parse_guest_csv  # noqa: E402
 from shaadi.hall import preset_hall  # noqa: E402
-from shaadi.sample import CLUBS, SAMPLE_PLAN_PATH, sample_csv  # noqa: E402
+from shaadi.sample import SAMPLE_PLAN_PATH, VISITORS, sample_csv  # noqa: E402
 
 csv = sample_csv()
 parsed = parse_guest_csv(csv)
@@ -30,7 +30,11 @@ hosts = {
     32: "Iyer Das", 33: "Khanna Shah Nair", 34: "Bhatia Mitra Bose",
     39: "Tiwari Thomas Kohli Khan", 40: "Kapoor Sen",
 }
-visitors = iter(zip(*(club[2].split() for club in CLUBS), strict=True))
+pairs = list(zip(*(group[2].split() for group in VISITORS), strict=True))
+# Tables 3 to 6 face the dance floor. Pair 0 brings elders, so trade it with
+# pair 5 (no elders) and keep every elder away from the dance floor.
+pairs[0], pairs[5] = pairs[5], pairs[0]
+visitors = iter(pairs)
 assignment = {}
 for table in preset_hall():
     names = hosts[table.id].split() if table.id in hosts else next(visitors)

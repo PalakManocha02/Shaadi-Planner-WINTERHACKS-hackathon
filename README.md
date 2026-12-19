@@ -11,33 +11,41 @@ into seating rules for the planner to review.
 Once the planner approves the rules, the solver updates the seating or explains
 why the changes won't fit.
 
-The app opens **Grandmaster Hall**, the invented wedding of
-**Kavin Raghavan & Lilla Fodor**. The 400 invented guests include chess clubs
-from Chennai and Budapest. No real wedding is implied. The graph, guest list, hall and
+The app opens the invented wedding of **Aanya & Vihaan**: 400 invented guests at
+40 tables, including out-of-town families from Chennai and Lucknow. No real
+wedding is implied. The graph, guest list, hall and
 **Plot twists** share the same guest profiles and seating plan. Amazon Nova on AWS
 Bedrock turns English and Hinglish messages into editable suggestions, with an
-offline phrasebook as the fallback. The seating solver runs locally.
+offline phrasebook as the fallback.
+
+**Live on AWS:** [main.d1zz54rx9mnj6.amplifyapp.com](https://main.d1zz54rx9mnj6.amplifyapp.com).
+The web app is hosted on Amplify. The API runs on API Gateway and Lambda, with
+the OR-Tools solver in a container image. Weddings are stored in DynamoDB, and
+messages are read by Amazon Nova on Bedrock, all in ap-south-1 (Mumbai). The
+first request after the app has been idle takes about 10 seconds while Lambda
+starts up.
 
 > **Every guest in this repo is invented.** Please don't upload real guest data.
 
-## Read the seating board
+## Read the seating map
 
-[Open the printable sample plan](docs/grandmaster-hall.pdf) or start the app
-to explore 40 tables of ten. The hall uses eight chess files and five ranks.
-The mandap faces rank 5. Column A is step-free by the entrance, and column H
-is by the buffet. **A5** is Table 1 and **H1** is Table 40. The dots represent
-people at a table. Their order is for display only.
+Open **Seating map** to explore 40 round tables of ten in five rows of eight.
+The stage is at the front, with the **dance floor** directly in front of it,
+next to tables 3 to 6. The entrance and the step-free tables are on the left,
+and food is on the right. Seats show who sits there by shade and by an inner
+mark (elder, adult, child, infant or free), never by colour alone.
 
-- Search by name, table number or square with Ctrl+K or Cmd+K. Use the
-  arrow keys on the board and press Enter to inspect a table.
-- Color seats by group or age. Filter for **Chennai**, **Budapest** or
-  **Chess club** to see where visiting families sit.
+- Elders and infants are seated away from the dance floor and its speakers.
+  The solver treats those tables as a poor fit for them, and the sample plan
+  keeps them elsewhere.
+- Search by name or table number with Ctrl+K or Cmd+K. Choose a table to see
+  its guests; the arrows in the panel step through the tables.
 - To exchange two seats, use the swap arrows beside a guest, pick another
   table and choose the second guest with the same arrows. Review the two
   destinations and confirm. Only those two people move. A swap must keep
   every approved rule and every step-free requirement. **Undo swap**
   restores the original positions until the next edit.
-- **Print plan** includes the whole board and a table-by-table guest directory.
+- **Print** includes the hall map and a table-by-table guest directory.
   The printout includes names. Keep it with the planning team and send each
   guest their own seat pass. The sample fills the room, so an extra arrival
   requires a cancellation in the same rehearsal or an earlier one.
@@ -118,13 +126,14 @@ invalidates older previews. Reload the wedding to start from the latest plan.
 - **Guest list** sorts by name, group, family, age or table. Use Ctrl+K or
   Cmd+K in any view to find a guest by name, nickname, family, group or tag.
   Searching for **Nani** opens Kamla Sharma's profile.
-- **Seating board** starts in 2D. Switch to 3D to rotate and tilt the
-  hall. Three.js and the graph load on demand. The 2D board uses SVG.
+- **Seating map** starts in 3D on wide screens and 2D on phones, and keeps
+  your choice for the session. Drag to rotate and tilt the 3D hall. Three.js
+  and the graph load on demand. The 2D map uses SVG.
 - **Photo relay** on the map pairs occupied tables for group-photo prompts.
   Each table hands off to the next. Progress stays in this browser while the
   same tables are occupied. Use your own camera. The app stores no photos.
 - **Seat pass** on a profile creates a 1080 × 1400 PNG in three colorways.
-  The guest gets a square, table number, directions and a hall map. Notes, other
+  The guest gets a table number, directions and a hall map. Notes, other
   guests, seating rules and the editable wedding link stay off the pass.
   Reissue passes to guests who move after a seating change.
 - **Add guest** or open a profile and choose **Edit guest**. Type a group
@@ -145,7 +154,7 @@ Both redraw on interaction, resize or data changes. The graph caches its
 layout and node artwork. [Sample portraits](docs/sample-portraits.md) stay
 local and only appear on the fictional wedding.
 
-## Planned architecture
+## Architecture
 
 The model interprets, the planner approves and the solver decides.
 
@@ -155,7 +164,7 @@ The model interprets, the planner approves and the solver decides.
 | API | API Gateway and Lambda | Checks input and saves results |
 | Message agent | Strands Agents with a Bedrock model | Drafts rules and questions; never picks a table |
 | Solver | OR-Tools CP-SAT in a Lambda container image | Builds plans and finds clashes |
-| Storage | DynamoDB | Guests, rules and every plan version |
+| Storage | DynamoDB | Guests, rules and plan versions; weddings deleted 7 days after creation |
 
 ### Seating rules
 
@@ -182,7 +191,7 @@ When no plan fits, the old plan stays and the app says why: first a seat count
 ```
 backend/shaadi/        solver and rules core (no AWS dependency)
   models.py            Guest, Table, Rule
-  hall.py              five ranks of eight tables of ten
+  hall.py              five rows of eight tables of ten, with the dance floor
   guests_csv.py        F1 guest list upload and checks
   sample.py            the 400-guest sample wedding
   solver.py            F2 / F6 / F8 CP-SAT model and clash explanation
@@ -190,9 +199,14 @@ backend/shaadi/        solver and rules core (no AWS dependency)
   wedding.py           plan versions, moves and reasons
   api.py               framework-free API handlers
   messages.py          local English and Hinglish phrase matching
+  agent.py             Strands + Amazon Nova message agent on Bedrock
+  dynamo_store.py      DynamoDB storage for Lambda (7-day expiry)
+backend/lambda_handler.py  AWS Lambda entry point (API Gateway HTTP API)
+backend/Dockerfile     Lambda container image (built in AWS by CodeBuild)
 backend/server.py      standalone local API with in-memory storage
 backend/dev.py         local API and web app launcher
 backend/tests/         solver, CSV and API tests from the PRD
+deploy/                CloudFormation stacks and deploy.sh for AWS
 web/                   React workspace, Three.js graph, guest list and seating maps
 data/                  sample wedding and CSV template
 scripts/               freeze_sample_plan.py
@@ -264,6 +278,31 @@ uv run --with playwright python scripts/check_workspace.py --url http://localhos
 uv run --with playwright python scripts/check_twists.py --url http://localhost:5173/
 ```
 
+To check the deployed site, point both checks at it. `check_twists.py` also needs `--api <ApiUrl>/api`,
+because the deployed API is on a different host from the site.
+
+## Deploy to AWS
+
+`deploy/deploy.sh` deploys everything to ap-south-1. It needs the AWS CLI v2
+signed in (`aws login`), Node.js, `zip` and `curl`. It does not need Docker:
+CodeBuild builds the API image inside AWS.
+
+```sh
+./deploy/deploy.sh                 # full deploy, about 8 minutes
+SKIP_IMAGE=1 ./deploy/deploy.sh    # web app or stack changes only
+```
+
+| Step | What it does |
+|---|---|
+| `deploy/bootstrap.yaml` | ECR repository, S3 bucket for build sources (7-day expiry), CodeBuild ARM project, Amplify app |
+| Image | Zips `backend/`, uploads it to S3, and CodeBuild builds and pushes the arm64 Lambda image |
+| `deploy/app.yaml` | DynamoDB table with TTL, Lambda (2 GB, 29 s), API Gateway HTTP API (10 req/s, burst 20; CORS for the site only) |
+| Web app | `vite build` with `VITE_API_BASE=<ApiUrl>/api`, then an Amplify manual deployment |
+
+The Lambda role can only read and write its own table, write its own logs, and
+call Nova Lite. No AWS keys are in the browser or in this repo. A $5 monthly AWS
+budget alert is set on the account.
+
 ## Progress
 
 - [x] F1 Guest list upload
@@ -275,3 +314,4 @@ uv run --with playwright python scripts/check_twists.py --url http://localhost:5
 - [x] F6 Re-seating with fewest moves (solver)
 - [x] F7 Change summary (screen)
 - [x] F8 Clash explanation (solver)
+- [x] Deployed on AWS: Amplify, API Gateway, Lambda container, DynamoDB, Bedrock

@@ -1,17 +1,6 @@
 import type { AgeGroup, Guest, Table } from './types'
 
 export const GUEST_LIMIT = 400
-export const file = (col: number) => String.fromCharCode(64 + col)
-export function square(table: Table, tables: Table[]) {
-  return file(table.col) + (tables[tables.length - 1].row + 1 - table.row)
-}
-
-export function address(id: number, tables: Table[]) {
-  const t = tables.find(table => table.id === id)
-  return t ? square(t, tables) : ''
-}
-
-export const ageColors = { adult: '#a8c6be', elder: '#f5bf6f', infant: '#eaa0bc', child: '#7cb9ff', free: '#13241f' }
 
 export type SeatKind = AgeGroup | 'free'
 
@@ -31,4 +20,15 @@ export function seatedAt(guests: Guest[], assignment: Record<string, number>, ta
     .sort((a, b) =>
       a.family.localeCompare(b.family) || AGE_ORDER[a.age_group] - AGE_ORDER[b.age_group] ||
       a.name.localeCompare(b.name))
+}
+
+/** Screen-reader summary of one table. */
+export function describeTable(t: Table, seated: Guest[]) {
+  const n = (k: SeatKind) => seated.filter((g) => g.age_group === k).length
+  const parts = (['elder', 'adult', 'child', 'infant'] as const)
+    .filter((k) => n(k) > 0)
+    .map((k) => `${n(k)} ${SEAT_WORDS[k].toLowerCase()}${n(k) > 1 ? (k === 'child' ? 'ren' : 's') : ''}`)
+  const free = t.capacity - seated.length
+  return `Table ${t.id}: ${parts.join(', ') || 'no guests'}, ${free} free seat${free === 1 ? '' : 's'}` +
+    (t.near_dance_floor ? ', next to the dance floor' : '')
 }

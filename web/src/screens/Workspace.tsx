@@ -1,36 +1,35 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Grid2X2, Check, ChevronDown, ChevronsUpDown, Clapperboard, FileUp, Hash, List, Menu, Network,
+import { Armchair, Check, ChevronDown, ChevronsUpDown, Clapperboard, FileUp, Hash, List, Menu, Network,
   PanelLeft, Plus, Search, Settings2, Users, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { SeatPass } from '../components/SeatPass'
 import { SmallWorld } from '../graph/SmallWorld'
 import { paths, pickPair, type Pair } from '../graph/connections'
-import { square } from '../seating'
-import { circles, colorOf, groupOf, matches, monogram, sampleTitle, tagName } from '../people'
+import { circles, colorOf, groupOf, matches, tagName } from '../people'
 import type { WeddingView } from '../types'
 import { GuestForm, Profile } from './Profile'
 import { StartScreen } from './StartScreen'
 import { GuestList, Seating } from './Views'
 import { draft, type Scenario } from '../twists/scenarios'
 import './screens.css'
-import './board.css'
+import './hall.css'
 
 const Graph = lazy(() => import('../graph/Graph').then(m => ({ default: m.Graph })))
 const Twists = lazy(() => import('../twists/Twists').then(m => ({ default: m.Twists })))
 
 const tabs = [
-  ['map', 'Seating board', Grid2X2], ['list', 'Guest list', List], ['graph', 'Graph view', Network],
+  ['graph', 'Graph view', Network], ['list', 'Guest list', List], ['map', 'Seating map', Armchair],
   ['twists', 'Plot twists', Clapperboard],
 ] as const
 type View = typeof tabs[number][0]
 type Modal = 'import' | 'settings' | 'edit' | 'new' | 'pass' | null
 
 function weddingInfo(w: WeddingView) {
-  const name = w.sample ? sampleTitle : 'My wedding'
+  const name = w.sample ? 'Aanya & Vihaan' : 'My wedding'
   return {
     name: localStorage.getItem('name:' + w.id) || name,
-    date: localStorage.getItem('date:' + w.id) ?? '',
+    date: localStorage.getItem('date:' + w.id) ?? (w.sample ? '2027-02-14' : ''),
   }
 }
 
@@ -38,7 +37,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   wedding: WeddingView; onOpen: (w: WeddingView) => void; onUpdate: (w: WeddingView) => void
 }) {
   const [event, setEvent] = useState(() => weddingInfo(wedding))
-  const [view, setView] = useState<View>('map')
+  const [view, setView] = useState<View>('graph')
   const [expanded, setExpanded] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMenu, setMobileMenu] = useState(false)
@@ -47,7 +46,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [selected, setSelected] = useState<string>()
-  const [table, setTable] = useState<number | null>(() => wedding.tables.find(t => Object.values(wedding.plan.assignment).includes(t.id))?.id ?? null)
+  const [table, setTable] = useState<number | null>(null)
   const [modal, setModal] = useState<Modal>(null)
   const [passFor, setPassFor] = useState<string>()
   const [session, setSession] = useState(0)
@@ -75,8 +74,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const guest = guests.find(g => g.id === selected)
   const recipient = guests.find(g => g.id === passFor)
   const lookup = query.trim().toUpperCase()
-  const destination = wedding.tables.find(t => square(t, wedding.tables) === lookup ||
-    'TABLE ' + t.id === lookup || String(t.id) === lookup)
+  const destination = wedding.tables.find(t => 'TABLE ' + t.id === lookup || String(t.id) === lookup)
   const results = searching && lookup ? guests.filter(g => matches(g, query)) : []
   function jump() {
     if (!destination) return
@@ -115,13 +113,10 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
 
   function filter(nextGroup = '', nextTag = '') {
     setPair(undefined)
-    if (view === 'twists' && (nextGroup || nextTag)) setView('map')
+    if (view === 'twists' && (nextGroup || nextTag)) setView('graph')
     setGroup(nextGroup)
     setTag(nextTag)
-    if (view === 'map' || view === 'twists') {
-      const first = guests.find(g => (!nextGroup || groupOf(g) === nextGroup) && (!nextTag || g.tags.includes(nextTag)))
-      setTable(first ? wedding.plan.assignment[first.id] : null)
-    }
+    setTable(null)
     setMobileMenu(false)
   }
   function open(id: string) {
@@ -171,8 +166,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           <button className="icon mobile" aria-label="Close menu" onClick={() => setMobileMenu(false)}><X /></button>
         </div>
         <button className="event" title="Switch or import a wedding" onClick={() => show('import')}>
-          <span className="avatar seal">{monogram(event.name)}</span>
-          <span>{event.name}<small>{wedding.sample ? 'Fictional wedding' : date}</small></span><ChevronsUpDown />
+          <Avatar sample={wedding.sample} />
+          <span>{event.name}<small>{date}</small></span><ChevronsUpDown />
         </button>
         <div className="filters">
           <details open>
@@ -218,17 +213,17 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         }}>
           <Search />
           <input ref={search} type="search" onFocus={() => setSearching(true)}
-            placeholder="Guest or square…" aria-label="Search guests" value={query} autoComplete="off"
+            placeholder="Search guests..." aria-label="Search guests" value={query} autoComplete="off"
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { if (destination) jump(); else if (results.length) open(results[0].id) } }}/>
           {!query && <kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>}
           {searching && query.trim() && <div className="popover results">
-            {destination && <button className="person match" onClick={jump}><Grid2X2/>
-              {square(destination, wedding.tables)} · Table {destination.id}<small>Show on board</small></button>}
+            {destination && <button className="person match" onClick={jump}><Armchair/>
+              Table {destination.id}<small>Show on the seating map</small></button>}
             {results.map(g => (
               <button key={g.id} className="person match" onClick={() => open(g.id)}>
                 <Avatar guest={g} sample={wedding.sample} /><span>{g.name}{g.known_as && <small>{g.known_as}</small>}</span>
-                <small>{square(wedding.tables[wedding.plan.assignment[g.id] - 1], wedding.tables)} · Table {wedding.plan.assignment[g.id]}</small>
+                <small>Table {wedding.plan.assignment[g.id]}</small>
               </button>
             ))}
             {!destination && !results.length && <p>No matching guests.</p>}
@@ -246,7 +241,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         </div>}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
         {view === 'map' && <Seating key={wedding.plan.version} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
-          title={event.name} date={event.date ? date : ''} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
+          title={event.name} date={event.date ? date : ''}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           update={w => { onUpdate(w); setSession(0); setStart(undefined) }} />}
         {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
@@ -254,7 +249,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
             onUpdate={w => { onUpdate(w); filter() }} />
         </div>}
         </Suspense>
-        {view !== 'map' && (group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
+        {(group || tag) && <button className="active-filter" onClick={() => filter()}>{group || '# ' + tagName(tag)} <X /></button>}
         {message && <div className="toast" role="status">{message}<button className="icon" aria-label="Dismiss" onClick={() => setMessage('')}><X /></button></div>}
       </div>
       {modal === 'import' && <StartScreen onOpen={onOpen} close={() => show(null)} />}

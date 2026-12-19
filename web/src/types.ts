@@ -25,6 +25,7 @@ export interface Table {
   near_food: boolean
   near_hot_counter: boolean
   near_speakers: boolean
+  near_dance_floor?: boolean
   stroller_space: boolean
 }
 

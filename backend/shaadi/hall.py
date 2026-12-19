@@ -1,7 +1,9 @@
-"""Forty round tables. The stage is above rank 5 on the seating board.
+"""Forty round tables of ten in five rows of eight.
 
-Tables are numbered left to right from the stage. The entrance is on the
-left (file A) and the food counters on the right (file H).
+Tables are numbered left to right, row 1 nearest the stage. The entrance is
+on the left (column 1) and the food counters on the right (column 8). The
+dance floor sits in front of the stage, between it and tables 3 to 6; its
+speakers face those tables too, so elders and infants are seated elsewhere.
 """
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ STEP_FREE_NEAR_ENTRANCE = {1 + i * HALL_COLUMNS for i in range(HALL_ROWS)}
 NEAR_FOOD = {(i + 1) * HALL_COLUMNS for i in range(HALL_ROWS)}
 NEAR_HOT_COUNTER = {HALL_COLUMNS}
 NEAR_SPEAKERS = {3, 4, 5, 6}
+NEAR_DANCE_FLOOR = {3, 4, 5, 6}
 STROLLER_SPACE = {1, 9, 17, 25, 33, 34, 39, 40}
 
 ZONES = {
@@ -35,6 +38,7 @@ def preset_hall() -> list[Table]:
                 near_hot_counter=n in NEAR_HOT_COUNTER,
                 near_speakers=n in NEAR_SPEAKERS,
                 stroller_space=n in STROLLER_SPACE,
+                near_dance_floor=n in NEAR_DANCE_FLOOR,
             )
         )
     return tables

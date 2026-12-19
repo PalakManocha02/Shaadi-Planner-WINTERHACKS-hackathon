@@ -1,7 +1,6 @@
 import { ArrowRight, ArrowLeftRight, X } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../api'
-import { address } from '../seating'
 import type { Guest, Preview, WeddingView } from '../types'
 import { Dialog } from './Dialog'
 
@@ -11,8 +10,8 @@ export function useSwap(wedding: WeddingView, update: (w: WeddingView) => void, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [stale, setStale] = useState(false)
-  const { plan, tables } = wedding
-  const where = (id: number) => address(id, tables)
+  const { plan } = wedding
+  const where = (id: number) => 'Table ' + id
   async function run(action: () => Promise<void>) {
     setError('')
     setBusy(true)
