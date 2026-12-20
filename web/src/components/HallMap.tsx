@@ -18,7 +18,7 @@ export interface MapProps {
   /** Tables where elders or infants sit in the cold or cool. */
   chilly?: Set<number>
   /** Heaters to draw and edit on the floor (Warmth view, 2D only). */
-  heating?: { layout: Layout; controls: HeaterControls }
+  heating?: { layout: Layout; controls: HeaterControls; readOnly?: boolean }
   onSelect: (table: number) => void
 }
 
@@ -90,7 +90,7 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
             </span>
           </button>
         })}
-        {heating && <HeaterLayer layout={heating.layout} controls={heating.controls}/>}
+        {heating && <HeaterLayer layout={heating.layout} controls={heating.controls} readOnly={heating.readOnly}/>}
       </div>
       <span className={'way ' + food}><Utensils/>Buffet</span>
     </div>

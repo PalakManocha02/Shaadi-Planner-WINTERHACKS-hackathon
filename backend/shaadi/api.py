@@ -11,6 +11,12 @@ dev server and the Lambda handler both call it, so they behave the same.
     POST /weddings/{id}/apply       commit the exact preview by token
     POST /weddings/{id}/undo        reverse the latest seating change
     POST /weddings/{id}/guests      create or edit a guest, links and seating
+    GET  /weddings/{id}/requests    family requests (a family sees only its own side)
+    POST /weddings/{id}/requests    a family sends a request; it waits for the planner
+    POST /weddings/{id}/requests/{rid}/decline   planner only
+
+Every call takes a view: "planner" (the default, everything as before), "bride" or "groom".
+Family views are read-only and filtered here on the server, never only in the browser.
 """
 from __future__ import annotations
 
@@ -36,13 +42,23 @@ class Store(Protocol):
     def put(self, wedding: Wedding) -> None: ...
     def preview(self, wedding: Wedding) -> str: ...
     def recall(self, wedding_id: str, token: str) -> Wedding | None: ...
+    def get_requests(self, wedding_id: str) -> list[dict]: ...
+    def put_requests(self, wedding_id: str, requests: list[dict]) -> None: ...
 
 
 class MemoryStore:
     def __init__(self):
         self._w: dict[str, dict] = {}
         self._previews: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+        self._requests: dict[str, list[dict]] = {}
         self._lock = Lock()
+
+    def get_requests(self, wedding_id: str) -> list[dict]:
+        return [dict(r) for r in self._requests.get(wedding_id, [])]
+
+    def put_requests(self, wedding_id: str, requests: list[dict]) -> None:
+        with self._lock:
+            self._requests[wedding_id] = [dict(r) for r in requests]
 
     def get(self, wedding_id: str) -> Wedding | None:
         d = self._w.get(wedding_id)
@@ -273,6 +289,7 @@ def make_plan(w: Wedding, body: dict, store: Store, action: str) -> tuple[int, d
             w.swap(_ids(body["swap"], "guests"), base)
             return 200, {"token": store.preview(w), "wedding": public_view(w)}
         elif action == "apply":
+            before = {r.id for r in w.rules}
             token = body.get("token")
             candidate = store.recall(w.id, token) if isinstance(token, str) else None
             if not candidate:
@@ -293,6 +310,8 @@ def make_plan(w: Wedding, body: dict, store: Store, action: str) -> tuple[int, d
             if action == "previews":
                 return 200, {"token": store.preview(w), "wedding": public_view(w)}
         store.put(w)
+        if action == "apply":
+            _approve_request(w, store, body.get("request_id"), before)
     except ValueError as e:
         return _err(400, str(e))
     except StalePlan:
@@ -330,13 +349,97 @@ def read_hall(body: dict, hall_reader: Callable | None) -> tuple[int, dict]:
 HALL_ROUTE = re.compile(r"^/(?:api/)?halls/(preview|read)/?$")
 
 
+# ---- views: planner, bride's side, groom's side ------------------------------------
+
+VIEWS = {"planner", "bride", "groom"}
+SIDE_WORDS = {"bride": "bride's side", "groom": "groom's side"}
+MAX_REQUESTS_PER_SIDE = 50
+PLANNER_ONLY = "Only the planner can change the seating. Send a request instead."
+REQUEST_ROUTE = re.compile(
+    r"^/(?:api/)?weddings/([A-Za-z0-9_-]{10,64})/requests(?:/([A-Za-z0-9_-]{6,40})/(decline))?/?$")
+
+
+def family_view(w: Wedding, side: str, requests: list[dict]) -> dict:
+    """What one family may see: the hall and seating, its own requests and the rules they led to.
+    Other rules, their source words, move reasons and planner notes are left out, because
+    they could reveal the other side's messages."""
+    d = public_view(w)
+    own = {rid for r in requests if r["side"] == side and r["status"] == "approved" for rid in r.get("rule_ids", [])}
+    d["rules"] = [r for r in d["rules"] if r["id"] in own]
+    d["plan"]["moves"] = [{**m, "reason": "Seat changed by the planner."} for m in d["plan"]["moves"]]
+    d["guests"] = [{**g, "notes": ""} for g in d["guests"]]
+    d["view"] = side
+    return d
+
+
+def _visible_requests(requests: list[dict], view: str) -> list[dict]:
+    keep = requests if view == "planner" else [r for r in requests if r["side"] == view]
+    return [{k: r[k] for k in ("id", "side", "text", "status", "created")} for r in keep]
+
+
+def handle_requests(w: Wedding, method: str, rid: str | None, action: str | None,
+                    body: dict, store: Store, view: str) -> tuple[int, dict]:
+    requests = store.get_requests(w.id)
+    if method == "GET" and rid is None:
+        return 200, {"requests": _visible_requests(requests, view)}
+    if method != "POST":
+        return _err(405, "Method not allowed.")
+    if rid is None:
+        side = view if view != "planner" else body.get("side")
+        if side not in SIDE_WORDS:
+            return _err(400, "Say which side this request is from: bride or groom.")
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return _err(400, "Write your request first.")
+        if len(text) > MAX_MESSAGE:
+            return _err(400, f"Keep requests under {MAX_MESSAGE:,} characters.")
+        if sum(r["side"] == side for r in requests) >= MAX_REQUESTS_PER_SIDE:
+            return _err(400, "This side has sent the most requests a wedding can hold.")
+        item = {"id": secrets.token_urlsafe(9), "side": side, "text": text.strip(), "status": "pending",
+                "created": int(time.time()), "rule_ids": []}
+        store.put_requests(w.id, [*requests, item])
+        return 201, {"requests": _visible_requests([*requests, item], view)}
+    if view != "planner":
+        return _err(403, "Only the planner can approve or decline requests.")
+    item = next((r for r in requests if r["id"] == rid), None)
+    if item is None:
+        return _err(404, "That request wasn't found.")
+    if item["status"] != "pending":
+        return _err(409, "That request was already " + item["status"] + ".")
+    item["status"] = "declined"
+    store.put_requests(w.id, requests)
+    return 200, {"requests": _visible_requests(requests, view)}
+
+
+def _approve_request(w: Wedding, store: Store, request_id, before: set[str]) -> None:
+    """After the planner applies a plan reviewed from a family request, mark it approved."""
+    if not isinstance(request_id, str):
+        return
+    requests = store.get_requests(w.id)
+    item = next((r for r in requests if r["id"] == request_id and r["status"] == "pending"), None)
+    if item is None:
+        return
+    item["status"] = "approved"
+    item["rule_ids"] = [r.id for r in w.rules if r.id not in before]
+    store.put_requests(w.id, requests)
+
+
 def handle(method: str, path: str, body: dict | None, store: Store,
-           reader: Callable | None = None, hall_reader: Callable | None = None) -> tuple[int, dict]:
+           reader: Callable | None = None, hall_reader: Callable | None = None,
+           view: str = "planner") -> tuple[int, dict]:
+    if view not in VIEWS:
+        return _err(400, "Choose a view: planner, bride or groom.")
     hall = HALL_ROUTE.match(path)
     if hall:
         if method != "POST":
             return _err(405, "Method not allowed.")
         return preview_hall(body or {}) if hall.group(1) == "preview" else read_hall(body or {}, hall_reader)
+    req = REQUEST_ROUTE.match(path)
+    if req:
+        w = store.get(req.group(1))
+        if w is None:
+            return _err(404, "This wedding wasn't found. Check the link or open a new wedding.")
+        return handle_requests(w, method, req.group(2), req.group(3), body or {}, store, view)
     m = ROUTE.match(path)
     if not m:
         return _err(404, "Not found.")
@@ -348,7 +451,9 @@ def handle(method: str, path: str, body: dict | None, store: Store,
     if w is None:
         return _err(404, "This wedding wasn't found. Check the link or open a new wedding.")
     if sub is None and method == "GET":
-        return 200, public_view(w)
+        return 200, public_view(w) if view == "planner" else family_view(w, view, store.get_requests(w.id))
+    if view != "planner" and method == "POST":
+        return _err(403, PLANNER_ONLY)
     if sub == "messages" and method == "POST":
         return read_message(w, body, reader)
     if sub in ("plans", "guests", "previews", "apply", "undo") and method == "POST":

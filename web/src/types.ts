@@ -104,6 +104,8 @@ export interface WeddingView {
   plan: Plan
   previous_assignment: Record<string, number> | null
   warnings?: string[]
+  /** Set when a family is looking: the server filtered this view for that side. */
+  view?: 'bride' | 'groom'
 }
 
 export interface Preview {
@@ -136,4 +138,13 @@ export interface HallDraft {
   unsure: ('entrance' | 'food')[]
   visible_tables: number
   notes: string[]
+}
+
+export type Role = 'planner' | 'bride' | 'groom'
+export interface FamilyRequest {
+  id: string
+  side: 'bride' | 'groom'
+  text: string
+  status: 'pending' | 'approved' | 'declined'
+  created: number
 }

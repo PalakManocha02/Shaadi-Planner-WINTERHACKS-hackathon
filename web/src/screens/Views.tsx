@@ -52,11 +52,11 @@ export function GuestList({ wedding, visible, open }: Props) {
 const Hall3D = lazy(() => import('../components/Hall3D').then(m => ({ default: m.Hall3D })))
 
 export function Seating({ wedding, visible, open, tableId, selectTable, title, date, expanded, expand,
-  update, filterName, clear, playing, endRelay }: Props & {
+  update, filterName, clear, playing, endRelay, readOnly }: Props & {
   playing: boolean; endRelay: () => void
   tableId: number | null; selectTable: (id: number | null) => void
   title: string; date: string; expanded: boolean; expand: () => void
-  update: (w: WeddingView) => void; filterName: string; clear: () => void
+  update: (w: WeddingView) => void; filterName: string; clear: () => void; readOnly?: boolean
 }) {
   const { plan, tables, guests } = wedding
   const [spatial, pickSpatial] = useState(() => sessionStorage.getItem('hall-view') === '3d')
@@ -150,7 +150,7 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
         <Suspense fallback={<p>Opening hall…</p>}>
           <MapView tables={tables} guests={guests} assignment={plan.assignment} selected={playing || printing ? null : tableId}
             ages={ages} warmth={warmth} chilly={chilly} relay={playing}
-            heating={warm && !printing && !playing ? { layout, controls: heaterControls } : undefined} matches={matches} highlighted={highlighted}
+            heating={warm && !printing && !playing ? { layout, controls: heaterControls, readOnly } : undefined} matches={matches} highlighted={highlighted}
             onSelect={id => { if (playing) endRelay(); selectTable(id) }}/>
         </Suspense>
         <div className="board-legend">
@@ -173,18 +173,18 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
       </div>
       {playing && <PhotoRelay relay={relay} close={endRelay}/>}
       {!playing && estimate && !printing && <div className="side-stack">
-        <WinterPanel estimate={estimate} controls={heaterControls} before={scoreBefore} after={scoreAfter} autoPlace={autoPlace}/>
+        <WinterPanel estimate={estimate} controls={heaterControls} before={scoreBefore} after={scoreAfter} autoPlace={autoPlace} readOnly={readOnly}/>
         {table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
         matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} warmth={warmth?.get(table.id)} swap={guest => {
           board.current?.scrollTo(0, 0)
           swap.pick(guest)
-        }} source={swap.source}/>}
+        }} source={swap.source} readOnly={readOnly}/>}
       </div>}
       {!playing && !(estimate && !printing) && table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
         matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} warmth={warmth?.get(table.id)} swap={guest => {
           board.current?.scrollTo(0, 0)
           swap.pick(guest)
-        }} source={swap.source}/>}
+        }} source={swap.source} readOnly={readOnly}/>}
     </div>
     {printing && <div className="directory">{tables.map(t => <section key={t.id}>
       <h2>Table {t.id}</h2>

@@ -7,8 +7,8 @@ import { circles, colorOf, groupOf, matches, tagName } from '../people'
 import { SEAT_WORDS } from '../seating'
 import type { Guest, WeddingView } from '../types'
 
-export function Profile({ guest, guests, wedding, edit, open, table, close, pass, trace }: {
-  guest: Guest; guests: Guest[]; wedding: WeddingView; edit: () => void
+export function Profile({ guest, guests, wedding, edit, readOnly, open, table, close, pass, trace }: {
+  guest: Guest; guests: Guest[]; wedding: WeddingView; edit: () => void; readOnly?: boolean
   open: (id: string) => void; table: () => void; close: () => void; pass: () => void
   trace: () => void
 }) {
@@ -22,7 +22,7 @@ export function Profile({ guest, guests, wedding, edit, open, table, close, pass
         <div><h2>{guest.name}</h2><p>{guest.known_as || guest.family + ' family'}</p></div>
       </div>
       <div className="profile-tools">
-        <button className="primary" onClick={edit}><Pencil /> Edit guest</button>
+        {!readOnly && <button className="primary" onClick={edit}><Pencil /> Edit guest</button>}
         <button className="quiet" onClick={pass}><Ticket /> Seat pass</button>
       </div>
       <button className="table-link" onClick={table}><Armchair /> Table {wedding.plan.assignment[guest.id]}<ChevronRight /></button>
@@ -39,14 +39,14 @@ export function Profile({ guest, guests, wedding, edit, open, table, close, pass
       {[linked, family].map((people, i) => (
         <section className="connections" key={i}>
           <h3>{i ? 'Family' : 'Linked guests'} <span>{people.length}</span>
-            {!i && <button className="icon" title="Manage links" aria-label="Manage links" onClick={edit}><Link2 /></button>}</h3>
+            {!i && !readOnly && <button className="icon" title="Manage links" aria-label="Manage links" onClick={edit}><Link2 /></button>}</h3>
           {people.map(g => (
             <button key={g.id} className="person" onClick={() => open(g.id)}>
               <Avatar guest={g} sample={wedding.sample} /><span>{g.name}</span>
               <small>Table {wedding.plan.assignment[g.id]}</small><ChevronRight />
             </button>
           ))}
-          {!i && !people.length && <button className="quiet" onClick={edit}><Plus /> Link a guest</button>}
+          {!i && !readOnly && !people.length && <button className="quiet" onClick={edit}><Plus /> Link a guest</button>}
         </section>
       ))}
     </Dialog>

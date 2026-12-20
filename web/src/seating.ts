@@ -59,3 +59,5 @@ export function sideOf(tables: Table[], feature: 'near_entrance' | 'near_food'):
   if (marked.every(t => t.row === rows)) return 'back'
   return marked[0].col === 1 ? 'left' : 'right'
 }
+
+export const SIDE_NAMES = { bride: "Bride's side", groom: "Groom's side" } as const

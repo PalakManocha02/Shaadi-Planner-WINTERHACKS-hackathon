@@ -15,7 +15,7 @@ const newId = () => 'h' + Date.now().toString(36) + Math.random().toString(36).s
  * Heaters drawn over the 2D floor. Tap the floor to place one (when placing), drag to move,
  * tap a heater to select it, then × or Delete to remove it. Arrow keys nudge a selected heater.
  */
-export function HeaterLayer({ layout, controls }: { layout: Layout; controls: HeaterControls }) {
+export function HeaterLayer({ layout, controls, readOnly }: { layout: Layout; controls: HeaterControls; readOnly?: boolean }) {
   const { heaters, setHeaters, placing, setPlacing } = controls
   const layer = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -47,6 +47,10 @@ export function HeaterLayer({ layout, controls }: { layout: Layout; controls: He
     setMessage('Heater placed. Drag it to move it.')
   }
 
+  if (readOnly) return <div className="heater-layer">
+    {heaters.map((h, i) => <div key={h.id} className="heater-spot" style={pct(h)}>
+      <span className="heater" role="img" aria-label={'Heater ' + (i + 1)}><Flame/></span></div>)}
+  </div>
   return <div ref={layer} className={'heater-layer' + (placing ? ' placing' : '')}>
     {placing && <button className="heater-catch" aria-label="Tap the hall to place a heater" onClick={place}/>}
     {heaters.map((h, i) => {

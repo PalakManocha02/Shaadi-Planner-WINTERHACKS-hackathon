@@ -317,3 +317,49 @@
 .auto-place button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; font-size: 13px }
 .auto-place svg { width: 15px; height: 15px }
 .auto-error { color: #c0392b !important }
+
+/* Views: planner, bride's side, groom's side */
+.view-as { display: grid; gap: 5px; margin: 4px 0 6px; font-size: 12px; font-weight: 650; color: var(--muted); letter-spacing: .04em }
+.view-as span { display: flex; align-items: center; gap: 6px; text-transform: uppercase }
+.view-as svg { width: 14px; height: 14px }
+.view-as select { min-height: 38px; border-radius: 12px; padding: 0 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; letter-spacing: 0; text-transform: none }
+.view-note { font-size: 12px; color: var(--muted); margin: 0 0 6px; line-height: 1.4 }
+.requests-view { max-width: 760px; margin: 0 auto; padding: 24px clamp(14px, 3vw, 28px) 40px; display: grid; gap: 16px; align-content: start }
+.requests-view h1 { margin: 0 }
+.request-box, .request-inbox { display: grid; gap: 8px; padding: 16px 18px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow), var(--bevel) }
+.request-box label { display: flex; align-items: center; gap: 7px; font-weight: 700 }
+.request-box label svg { width: 16px; height: 16px; color: var(--accent) }
+.request-box textarea { width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--line); background: var(--well); color: var(--text); padding: 10px 12px; font: inherit; resize: vertical }
+.request-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap }
+.request-actions small { color: var(--muted) }
+.request-actions button { min-height: 40px; padding: 0 16px }
+.request-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.request-list-head h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 7px }
+.request-list-head h2 svg { width: 17px; height: 17px; color: var(--accent) }
+.request-list-head h2 span { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--tint); color: var(--accent) }
+.request-list-head button { display: inline-flex; gap: 5px; align-items: center; min-height: 34px; padding: 0 10px; font-size: 13px }
+.request-list-head button svg { width: 14px; height: 14px }
+.request-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.request-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 11px 13px; border-radius: 14px; background: var(--well) }
+.request-list li p { flex: 1 1 220px; margin: 0; line-height: 1.4 }
+.request-list li.reviewing { outline: 2px solid var(--accent) }
+.request-list li.done { opacity: .8 }
+.request-side { flex-basis: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+.request-buttons { display: flex; gap: 6px }
+.request-buttons button { min-height: 34px; padding: 0 12px; font-size: 13px }
+.request-status { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700 }
+.request-status svg { width: 13px; height: 13px }
+.request-status.pending { background: color-mix(in srgb, #f5a623 22%, var(--surface)); color: #8a5300 }
+.request-status.approved { background: color-mix(in srgb, #2e9e6a 20%, var(--surface)); color: #1d6b47 }
+.request-status.declined { background: color-mix(in srgb, #9b8f95 26%, var(--surface)); color: var(--secondary) }
+:root[data-theme=dark] .request-status.pending { color: #ffcf7a }
+:root[data-theme=dark] .request-status.approved { color: #8ee0b5 }
+.request-error { color: #c0392b; margin: 0 }
+.request-inbox { margin: 0 0 18px }
+.reviewing-note { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 6px; padding: 8px 10px; border-radius: 12px; background: var(--tint); font-size: 13px }
+.reviewing-note button { min-height: 30px; padding: 0 10px; font-size: 12px }
+span.heater { cursor: default }
+.sidebar .event:disabled { opacity: 1; cursor: default }
+.sidebar .event:disabled svg { display: none }
+.view-as { margin-bottom: 12px }
+.view-note { margin-top: -6px; margin-bottom: 12px }

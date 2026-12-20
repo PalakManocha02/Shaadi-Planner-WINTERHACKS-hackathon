@@ -45,8 +45,9 @@ def handler(event: dict, context, store=None) -> dict:
         if not isinstance(body, dict):
             return _reply(400, {"error": "The request wasn't valid JSON."})
     try:
+        view = (event.get("headers") or {}).get("x-shaadi-view") or "planner"
         status, payload = handle(method, path, body, store, reader=read_bedrock,
-                                 hall_reader=read_hall_photos)
+                                 hall_reader=read_hall_photos, view=view)
     except Exception:  # noqa: BLE001 - never leak a stack trace to the browser
         logging.exception("Unhandled error for %s %s", method, path)
         return _reply(503, {"error": "Nothing was changed. Try again."})
