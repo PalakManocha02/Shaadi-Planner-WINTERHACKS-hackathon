@@ -41,6 +41,9 @@ class Clash:
     seats_short: int | None = None
     rule_id: str | None = None
     rule_ids: list[str] = field(default_factory=list)
+    # For "away" rules that clash with step-free access: keep the guest seated and warm them instead.
+    guest_id: str | None = None
+    heater_table: int | None = None
 
 
 @dataclass
@@ -58,7 +61,7 @@ class SolveResult:
 
 
 def _constraint_rules(rules: list[Rule]) -> list[Rule]:
-    return [r for r in rules if r.status == "approved" and r.type in ("apart", "together", "near")]
+    return [r for r in rules if r.status == "approved" and r.type in ("apart", "together", "near", "away")]
 
 
 def precheck(guests: list[Guest], tables: list[Table]) -> Clash | None:
@@ -92,6 +95,48 @@ def _oversized_group(guests: list[Guest], tables: list[Table], rules: list[Rule]
             return Clash("rule", f"{len(members)} guests can't share one table: a table seats "
                                  f"{largest}. Take {len(members) - largest} out of this request: "
                                  f"{describe(r, {g.id: g.name for g in guests})}", rule_id=r.id)
+    return None
+
+
+def away_tables(tables: list[Table], zone: str | None) -> set[int]:
+    """The two lines of tables nearest the entrance or the food, read from the tables' own flags."""
+    flag = "near_food" if zone == "food" else "near_entrance"
+    marked = [t for t in tables if getattr(t, flag)]
+    if not marked:
+        return set()
+    if len({t.col for t in marked}) == 1:
+        c = marked[0].col
+        return {t.id for t in tables if abs(t.col - c) <= 1}
+    if len({t.row for t in marked}) == 1:
+        r = marked[0].row
+        return {t.id for t in tables if abs(t.row - r) <= 1}
+    return {t.id for t in marked}
+
+
+def _members(r: Rule, guests: list[Guest]) -> list[Guest]:
+    fams = {f.casefold() for f in r.families}
+    return [g for g in guests if g.id in r.guests or g.family.casefold() in fams]
+
+
+def _away_access(guests: list[Guest], tables: list[Table], rules: list[Rule],
+                 previous: dict[str, int] | None = None) -> Clash | None:
+    """An "away" rule for someone who needs a step-free table, when every step-free table is in that zone."""
+    for r in _constraint_rules(rules):
+        if r.type != "away":
+            continue
+        blocked = away_tables(tables, r.zone)
+        if any(t.step_free and t.id not in blocked for t in tables):
+            continue
+        g = next((g for g in _members(r, guests) if g.mobility_need), None)
+        if g is None:
+            continue
+        where = "entrance" if r.zone != "food" else "food"
+        table = (previous or {}).get(g.id)
+        tip = (f" Keep {g.name} at Table {table} and add a heater near it instead." if table
+               else f" Add a heater near {g.name}'s table instead.")
+        return Clash("access_away", f"{g.name} needs a step-free table, and every step-free table "
+                                    f"is near the {where}, so this request can't be met.{tip}",
+                     rule_id=r.id, guest_id=g.id, heater_table=table)
     return None
 
 
@@ -161,6 +206,11 @@ class _Model:
                     for t in T:
                         if t not in zone:
                             m.Add(x[g, t] == 0).OnlyEnforceIf(s)
+            elif r.type == "away":
+                blocked = away_tables(tables, r.zone)
+                for g in _members(r, guests):
+                    for t in blocked:
+                        m.Add(x[g.id, t] == 0).OnlyEnforceIf(s)
 
         if with_objective:
             self._objective(presence)
@@ -419,7 +469,8 @@ def solve(guests: list[Guest], tables: list[Table], rules: list[Rule],
     start = time.monotonic()
     guests = [g for g in guests if g.status == "coming"]
 
-    clash = precheck(guests, tables) or _oversized_group(guests, tables, rules)
+    clash = (precheck(guests, tables) or _oversized_group(guests, tables, rules)
+             or _away_access(guests, tables, rules, previous))
     if clash:
         return SolveResult(None, clash=clash, seconds=time.monotonic() - start)
 

@@ -76,7 +76,7 @@
 .draft-row { background: var(--well); border-radius: 10px; padding: 8px 11px 11px }
 .draft-row .quote { color: var(--secondary); font-size: 13px; padding-top: 5px; margin-bottom: 5px }
 .targets { display: grid; gap: 6px; margin-top: 4px }
-.targets.near { grid-template-columns: minmax(0, 1fr) 112px }
+.targets.near, .targets.away { grid-template-columns: minmax(0, 1fr) 112px }
 .targets.add { grid-template-columns: minmax(0, 1fr) 72px }
 .targets select, .holds select { font-size: 13px; text-overflow: ellipsis }
 .targets .unresolved { border-color: var(--gold); color: var(--gold) }

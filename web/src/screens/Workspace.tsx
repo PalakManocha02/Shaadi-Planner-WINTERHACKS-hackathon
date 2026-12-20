@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Armchair, CalendarDays, Camera, Check, ChevronDown, ChevronsUpDown, Clapperboard, Eye, FileUp, Inbox,
-  Menu, Moon, Network, PanelLeft, Plus, Search, Settings2, Sun, Tags, Users, UsersRound, X } from 'lucide-react'
+  Menu, Moon, Network, PanelLeft, Plus, Search, Settings2, Snowflake, Sun, Tags, Users, UsersRound, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { SeatPass } from '../components/SeatPass'
@@ -14,6 +14,8 @@ import { GuestForm, Profile } from './Profile'
 import { StartScreen } from './StartScreen'
 import { GuestList, Seating } from './Views'
 import { draft, type Scenario } from '../twists/scenarios'
+import { heaterNear, layoutOf, type Heater } from '../winter'
+import { sideOf } from '../seating'
 import './screens.css'
 import './board.css'
 
@@ -98,6 +100,25 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [session, setSession] = useState(0)
   const [start, setStart] = useState<Scenario>()
   const [pair, setPair] = useState<Pair>()
+  const [winter, setWinter] = useState(() => sessionStorage.getItem('seat-colors') === 'warmth')
+  const [mapKey, setMapKey] = useState(0)
+  /** Open the seating plan coloured by warmth, optionally with a heater placed beside one table. */
+  function openWinter(near?: number) {
+    sessionStorage.setItem('seat-colors', 'warmth')
+    if (near !== undefined) {
+      const storeKey = 'heaters-' + wedding.id
+      const heaters: Heater[] = JSON.parse(sessionStorage.getItem(storeKey) ?? '[]')
+      const layout = layoutOf(wedding.tables, sideOf(wedding.tables, 'near_entrance') ?? 'left')
+      const spot = heaterNear(layout, near, heaters)
+      if (spot) sessionStorage.setItem(storeKey, JSON.stringify([...heaters, { id: 'near' + Date.now().toString(36), ...spot }]))
+      setTable(near)
+    }
+    setWinter(true)
+    setMapKey(k => k + 1)
+    filter()
+    setMobileMenu(false)
+    setView('map')
+  }
   const [message, setMessage] = useState(wedding.warnings?.length ? 'Possible duplicates — ' + wedding.warnings.join(' · ') : '')
   const search = useRef<HTMLInputElement>(null)
   const guests = useMemo(() => wedding.guests.filter(g => g.status === 'coming'), [wedding])
@@ -244,14 +265,24 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           {tabs.map(([id, label, Icon]) => {
             if (id === 'relay' && new Set(Object.values(wedding.plan.assignment)).size < 2) return null
             if ((id === 'twists' && family) || (id === 'requests' && !family)) return null
-            return <button key={id} aria-pressed={view === id} onClick={() => {
+            const tab = <button key={id} aria-pressed={view === id && !(id === 'map' && winter)} onClick={() => {
               if (id === 'twists' || id === 'relay') filter()
               if (id === 'twists' && !session) setSession(1)
+              if (id === 'map' && winter) {
+                sessionStorage.setItem('seat-colors', 'group')
+                setWinter(false)
+                setMapKey(k => k + 1)
+              }
               setMobileMenu(false)
               setView(id)
             }}><Icon/>{label}</button>
+            return tab
           })}
         </nav>
+        <div className="side-group" role="group" aria-labelledby="season-heading">
+          <h3 id="season-heading">Season</h3>
+          <button aria-pressed={view === 'map' && winter} onClick={() => openWinter()}><Snowflake/>Winter comfort</button>
+        </div>
         <footer>
           {!family && <button onClick={() => show('import')}><FileUp />Import guests</button>}
           {!family && <button onClick={() => show('settings')}><Settings2 />Wedding settings</button>}
@@ -296,14 +327,14 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
             trail={trail ?? []} open={open} rehearse={rehearse} />}
         </div>}
         {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
-        {(view === 'map' || view === 'relay') && <Seating key={view + wedding.plan.version} playing={view === 'relay'} endRelay={() => setView('map')} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
+        {(view === 'map' || view === 'relay') && <Seating key={view + wedding.plan.version + '-' + mapKey} onColors={c => setWinter(c === 'warmth')} playing={view === 'relay'} endRelay={() => setView('map')} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
           title={event.name} date={event.date ? date : ''} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           update={w => { onUpdate(w); setSession(0); setStart(undefined) }} readOnly={family} />}
         {view === 'requests' && family && <FamilyRequests key={role} weddingId={wedding.id} side={role}/>}
         {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
           <Twists key={session} wedding={wedding} guests={guests} pass={seatPass} start={start}
-            onUpdate={w => { onUpdate(w); filter() }} />
+            onUpdate={w => { onUpdate(w); filter() }} warmNear={family ? undefined : openWinter} />
         </div>}
         </Suspense>
 

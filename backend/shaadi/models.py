@@ -57,7 +57,7 @@ class Table:
         return asdict(self)
 
 
-RuleType = Literal["cancel", "add", "apart", "together", "near"]
+RuleType = Literal["cancel", "add", "apart", "together", "near", "away"]
 Zone = Literal["entrance", "food"]
 
 
@@ -70,6 +70,7 @@ class Rule:
     apart    families/guests no table holds members of two groups
     together guests          these guests share one table
     near     guests, zone    these guests sit at a table in the zone
+    away     guests, zone    these guests sit outside the two table lines nearest the zone
     """
 
     id: str

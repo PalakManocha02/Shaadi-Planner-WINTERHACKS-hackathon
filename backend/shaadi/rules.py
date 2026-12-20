@@ -6,6 +6,7 @@ import copy
 from .models import Guest, Rule
 
 ZONE_WORDS = {"entrance": "near the entrance", "food": "near the food"}
+AWAY_WORDS = {"entrance": "away from the entrance", "food": "away from the food"}
 
 
 def _names(ids: list[str], guest_names: dict[str, str]) -> list[str]:
@@ -35,6 +36,8 @@ def plain_sentence(rule: Rule, guest_names: dict[str, str]) -> str:
         return f"Seat {who} at one table"
     if rule.type == "near":
         return f"Seat {who} {ZONE_WORDS.get(rule.zone or '', 'in ' + str(rule.zone))}"
+    if rule.type == "away":
+        return f"Keep {who} {AWAY_WORDS.get(rule.zone or '', 'away from ' + str(rule.zone))}"
     return f"Unknown rule {rule.type}"
 
 

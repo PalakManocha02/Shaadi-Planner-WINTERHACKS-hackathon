@@ -5,7 +5,7 @@ import { tagName } from '../people'
 import { activeRules, describe, draft, familyKey, pair, tagKey, tagged, type Draft } from './scenarios'
 
 const kinds: Record<RuleType, string> = {
-  together: 'Sit together', apart: 'Keep apart', near: 'Seat near', add: 'Extra guests', cancel: 'Cancel RSVP',
+  together: 'Sit together', apart: 'Keep apart', near: 'Seat near', away: 'Keep away from', add: 'Extra guests', cancel: 'Cancel RSVP',
 }
 
 function Target({ label, value, families, choices, guests, wedding, onChange }: {
@@ -73,7 +73,7 @@ export function RulesEditor({ wedding, guests, rules, change, release, setReleas
             choices={r.choices?.[1]} guests={guests} wedding={wedding} onChange={second => edit({ second })}/>}
           {r.type === 'add' && <input type="number" min={1} max={GUEST_LIMIT} value={r.count || ''} aria-label="Extra guests"
             onChange={e => edit({ count: Number(e.target.value) })}/>}
-          {r.type === 'near' && <select value={r.zone} aria-label="Area" onChange={e => edit({ zone: e.target.value as Draft['zone'] })}>
+          {(r.type === 'near' || r.type === 'away') && <select value={r.zone} aria-label="Area" onChange={e => edit({ zone: e.target.value as Draft['zone'] })}>
             <option value="entrance">Entrance</option><option value="food">Food</option>
           </select>}
         </div>}

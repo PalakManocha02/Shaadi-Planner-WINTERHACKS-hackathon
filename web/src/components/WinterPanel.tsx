@@ -58,7 +58,7 @@ export function WinterPanel({ estimate: e, controls, before, after, autoPlace, r
       <div className="heater-buttons">
         <button className={placing ? 'quiet' : 'primary'} aria-pressed={placing} onClick={() => setPlacing(!placing)}>
           {placing ? 'Cancel' : <><Plus/>Add heater</>}</button>
-        <button className="quiet" disabled={!heaters.length} onClick={() => { setHeaters([]); setPlacing(false) }}>
+        <button className="quiet" disabled={!heaters.length} onClick={() => { setHeaters([]); setPlacing(false); setResult('') }}>
           <Trash2/>Remove all</button>
       </div>
       <form className="auto-place" onSubmit={ev => {
