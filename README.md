@@ -82,6 +82,17 @@ for the map and a printable table directory.
 - Switch between **Groups** and **Age groups** colouring, and between **3D** and **2D**. A white dot marks an elder, a dark centre marks a child and a smaller seat marks an infant.
 - Choose a table to list its guests, search with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>, swap two seats, or **Print plan** for a copy of the hall and guest directory.
 
+### ❄️ Winter comfort
+
+<img src="docs/readme/winter.jpg" alt="Warmth view: tables coloured Cold, Cool or Warm, two heaters placed, and the winter estimate showing the warmth score rising from 49% to 100%" width="100%">
+
+Winter weddings get cold near the gate. Choose **Warmth** under the seating map to colour every table
+**Cold**, **Cool** or **Warm**, from its distance to the gate, the corners and any heaters. A ❄ marks
+cold tables where elders or infants sit. Tap to place heaters (or press **Place heaters for me**),
+drag them around, and watch the **Winter estimate** update: shawls, blankets, extra heaters, and the
+share of elders and infants at Warm tables (49% → 100% on the sample). It's a planning estimate, not
+a measured temperature, and it never moves guests by itself.
+
 ### Your hall, drafted from photos
 
 <img src="docs/readme/hall-photos.jpg" alt="My hall: a ballroom photo, Amazon Nova's draft of 3 rows of 6 tables, editable fields and a live 3D preview" width="100%">
@@ -296,6 +307,7 @@ SKIP_IMAGE=1 ./deploy/deploy.sh    # web app or stack changes only
 - [x] F8 Clash explanation
 - [x] Deployed on AWS: Amplify, API Gateway, Lambda, DynamoDB, Bedrock
 - [x] Extra: custom halls drafted from photos by Amazon Nova
+- [x] Extra: Winter comfort, with a warmth map, heaters and a winter estimate
 
 **Submission**
 
