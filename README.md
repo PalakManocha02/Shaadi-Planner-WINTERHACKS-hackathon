@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://main.d1zz54rx9mnj6.amplifyapp.com"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open%20the%20app-a088ff?style=for-the-badge"></a>
+  <a href="https://main.d1zz54rx9mnj6.amplifyapp.com"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open%20the%20app-b63a55?style=for-the-badge"></a>
   <img alt="Amazon Nova on Bedrock" src="https://img.shields.io/badge/Amazon%20Nova-Bedrock-ff9900?style=for-the-badge&logo=amazonwebservices&logoColor=white">
   <img alt="OR-Tools CP-SAT" src="https://img.shields.io/badge/OR--Tools-CP--SAT-4285f4?style=for-the-badge&logo=google&logoColor=white">
   <img alt="React and Three.js" src="https://img.shields.io/badge/React-Three.js-61dafb?style=for-the-badge&logo=react&logoColor=black">
@@ -74,9 +74,11 @@ The **Seating plan** opens first. Use the sidebar to switch views or choose
 and add a guest. [Download the sample seating plan](docs/seating-plan.pdf)
 for the map and a printable table directory.
 
-<img src="docs/readme/seating-3d.jpg" alt="3D seating map: 40 tables with the stage, dance floor, entrance and food; seats coloured by guest group" width="100%">
+<img src="docs/readme/dark.jpg" alt="The same seating plan in dark mode" width="100%">
 
-- **Stage, dance floor, entrance and food** are all on the map. Elders and infants are seated away from the dance floor speakers.
+<img src="docs/readme/seating-3d.jpg" alt="3D seating map: 40 tables with the mandap, dance floor, entrance and buffet; seats coloured by guest group" width="100%">
+
+- **Mandap (stage), dance floor, entrance and buffet** are all on the map. Elders and infants are seated away from the dance floor speakers.
 - Switch between **Groups** and **Age groups** colouring, and between **3D** and **2D**. A white dot marks an elder, a dark centre marks a child and a smaller seat marks an infant.
 - Choose a table to list its guests, search with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>, swap two seats, or **Print plan** for a copy of the hall and guest directory.
 
