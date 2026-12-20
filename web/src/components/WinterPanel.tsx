@@ -9,10 +9,11 @@ const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 
 /** Winter estimate: shawls, blankets and heaters, each with the reason behind the number. */
 type Score = { warm: number; total: number; percent: number } | null
 
-export function WinterPanel({ estimate: e, controls, before, after, autoPlace }: {
+export function WinterPanel({ estimate: e, controls, before, after, autoPlace, readOnly }: {
   estimate: Estimate; controls: HeaterControls; before: Score; after: Score
   /** Greedily add up to n heaters; returns how many were placed. */
   autoPlace: (n: number) => number
+  readOnly?: boolean
 }) {
   const [count, setCount] = useState(String(Math.max(1, e.extraHeaters)))
   const [result, setResult] = useState('')
@@ -52,7 +53,7 @@ export function WinterPanel({ estimate: e, controls, before, after, autoPlace }:
         <small>{i.reason}</small>
       </div>)}
     </div>
-    <div className="heater-controls">
+    {readOnly ? <p className="view-note">Heaters are placed by the planner.</p> : <div className="heater-controls">
       <h3>Heaters <span>{heaters.length}</span></h3>
       <div className="heater-buttons">
         <button className={placing ? 'quiet' : 'primary'} aria-pressed={placing} onClick={() => setPlacing(!placing)}>
@@ -77,6 +78,6 @@ export function WinterPanel({ estimate: e, controls, before, after, autoPlace }:
       <small>{placing ? 'Tap a gap in the hall to place it.' : heaters.length ?
         'Drag a heater to move it. Tap it, then × to remove it.' : 'Add heaters to see how the warmth changes.'}</small>
       <p className="heater-safety"><TriangleAlert/>Keep heaters clear of fabric, children and walkways. Never burn coal in a closed tent.</p>
-    </div>
+    </div>}
   </section>
 }

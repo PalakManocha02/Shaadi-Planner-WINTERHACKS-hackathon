@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Armchair, CalendarDays, Camera, Check, ChevronDown, ChevronsUpDown, Clapperboard, FileUp,
+import { Armchair, CalendarDays, Camera, Check, ChevronDown, ChevronsUpDown, Clapperboard, Eye, FileUp, Inbox,
   Menu, Moon, Network, PanelLeft, Plus, Search, Settings2, Sun, Tags, Users, UsersRound, X } from 'lucide-react'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
@@ -7,7 +7,9 @@ import { SeatPass } from '../components/SeatPass'
 import { SmallWorld } from '../graph/SmallWorld'
 import { paths, pickPair, type Pair } from '../graph/connections'
 import { circles, colorOf, groupOf, matches, monogram, sampleTitle, tagName } from '../people'
-import type { WeddingView } from '../types'
+import type { Role, WeddingView } from '../types'
+import { api, getViewAs, setViewAs } from '../api'
+import { FamilyRequests } from '../components/Requests'
 import { GuestForm, Profile } from './Profile'
 import { StartScreen } from './StartScreen'
 import { GuestList, Seating } from './Views'
@@ -20,7 +22,7 @@ const Twists = lazy(() => import('../twists/Twists').then(m => ({ default: m.Twi
 
 const tabs = [
   ['map', 'Seating plan', Armchair], ['list', 'Guest list', UsersRound], ['graph', 'Guest graph', Network],
-  ['twists', 'Plot twists', Clapperboard], ['relay', 'Photo relay', Camera],
+  ['twists', 'Plot twists', Clapperboard], ['requests', 'Requests', Inbox], ['relay', 'Photo relay', Camera],
 ] as const
 type View = typeof tabs[number][0]
 type Modal = 'import' | 'settings' | 'edit' | 'new' | 'pass' | null
@@ -79,6 +81,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [event, setEvent] = useState(() => weddingInfo(wedding))
   const [view, setView] = useState<View>('map')
+  const [role, setRole] = useState<Role>(getViewAs)
+  const family = role !== 'planner'
   const [expanded, setExpanded] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [shortSearch, setShortSearch] = useState(() => window.innerWidth <= 740)
@@ -219,15 +223,27 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           <button className="icon desktop" title="Collapse sidebar" aria-label="Collapse sidebar" onClick={() => setCollapsed(true)}><PanelLeft /></button>
           <button className="icon mobile" aria-label="Close menu" onClick={() => setMobileMenu(false)}><X /></button>
         </div>
-        <button className="event" title="Switch or import a wedding" onClick={() => show('import')}>
+        <button className="event" title={family ? undefined : 'Switch or import a wedding'} disabled={family} onClick={() => show('import')}>
           {wedding.sample ? <img src="/couple.webp" alt=""/> : <span className="avatar seal">{monogram(event.name)}</span>}
           <strong>{event.name} <ChevronsUpDown/></strong>
           <small>{event.date && <CalendarDays/>}{date}</small>
         </button>
+        <label className="view-as"><span><Eye/>View as</span>
+          <select value={role} onChange={async e => {
+            const next = e.target.value as Role
+            setViewAs(next); setRole(next); setView('map'); setSession(0); setSelected(undefined); show(null)
+            try { onUpdate(await api.get(wedding.id)) }
+            catch (err) { setMessage(err instanceof Error ? err.message : "That view couldn't load.") }
+          }}>
+            <option value="planner">Planner</option><option value="bride">Bride's side</option><option value="groom">Groom's side</option>
+          </select>
+        </label>
+        {family && <p className="view-note">View only. Send requests to the planner from <b>Requests</b>.</p>}
         <nav aria-label="Workspace views">
           <h3>Workspace</h3>
           {tabs.map(([id, label, Icon]) => {
             if (id === 'relay' && new Set(Object.values(wedding.plan.assignment)).size < 2) return null
+            if ((id === 'twists' && family) || (id === 'requests' && !family)) return null
             return <button key={id} aria-pressed={view === id} onClick={() => {
               if (id === 'twists' || id === 'relay') filter()
               if (id === 'twists' && !session) setSession(1)
@@ -237,8 +253,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           })}
         </nav>
         <footer>
-          <button onClick={() => show('import')}><FileUp />Import guests</button>
-          <button onClick={() => show('settings')}><Settings2 />Wedding settings</button>
+          {!family && <button onClick={() => show('import')}><FileUp />Import guests</button>}
+          {!family && <button onClick={() => show('settings')}><Settings2 />Wedding settings</button>}
           <ThemeSwitch dark={dark} change={setDark}/>
         </footer>
       </aside>
@@ -269,7 +285,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         <div className="spacer"/>
         <FilterMenu label="Guest groups" choices={groups} current={group} all={guests.length} select={g => filter(g)}/>
         {tags.size > 0 && <FilterMenu tags label="Tags" choices={tags} current={tag} all={guests.length} select={t => filter('', t)}/>}
-        <button className="primary add" aria-label="Add guest" onClick={() => show('new')}><Plus /><span>Add guest</span></button>
+        {!family && <button className="primary add" aria-label="Add guest" onClick={() => show('new')}><Plus /><span>Add guest</span></button>}
       </header>
       <div className="content" inert={mobileMenu}>
         <Suspense fallback={<p className="loading">Opening view…</p>}>
@@ -283,7 +299,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         {(view === 'map' || view === 'relay') && <Seating key={view + wedding.plan.version} playing={view === 'relay'} endRelay={() => setView('map')} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
           title={event.name} date={event.date ? date : ''} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
           expanded={expanded} expand={() => setExpanded(!expanded)}
-          update={w => { onUpdate(w); setSession(0); setStart(undefined) }} />}
+          update={w => { onUpdate(w); setSession(0); setStart(undefined) }} readOnly={family} />}
+        {view === 'requests' && family && <FamilyRequests key={role} weddingId={wedding.id} side={role}/>}
         {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
           <Twists key={session} wedding={wedding} guests={guests} pass={seatPass} start={start}
             onUpdate={w => { onUpdate(w); filter() }} />
@@ -328,7 +345,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
       {guest && !modal && <Profile key={guest.id} guest={guest} guests={guests} wedding={wedding}
         trace={() => trace(guest.id)}
         pass={() => seatPass(guest.id)}
-        edit={() => show('edit')} open={open} close={() => setSelected(undefined)}
+        edit={() => show('edit')} readOnly={family} open={open} close={() => setSelected(undefined)}
         table={() => {
           setTable(wedding.plan.assignment[guest.id])
           setExpanded(false)

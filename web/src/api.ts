@@ -1,6 +1,14 @@
-import type { Clash, Guest, HallDraft, HallSpec, MessageReading, Preview, Request, Table, WeddingView } from './types'
+import type { Clash, FamilyRequest, Guest, HallDraft, HallSpec, MessageReading, Preview, Request, Role, Table, WeddingView } from './types'
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api'
+
+/** Who is looking: the planner, or one family. Sent with every call; the server filters what a family sees. */
+let viewAs: Role = (['bride', 'groom'] as const).find(r => r === sessionStorage.getItem('view-as')) ?? 'planner'
+export const getViewAs = () => viewAs
+export function setViewAs(role: Role) {
+  viewAs = role
+  sessionStorage.setItem('view-as', role)
+}
 
 export interface ApiErrorBody {
   error: string
@@ -25,7 +33,10 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(viewAs !== 'planner' ? { 'X-Shaadi-View': viewAs } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
@@ -50,8 +61,12 @@ export const api = {
     }),
   swap: (w: WeddingView, a: string, b: string) =>
     call<Preview>('POST', `/weddings/${w.id}/previews`, { base_version: w.plan.version, swap: [a, b] }),
-  apply: (w: WeddingView, token: string) =>
-    call<WeddingView>('POST', `/weddings/${w.id}/apply`, { base_version: w.plan.version, token }),
+  apply: (w: WeddingView, token: string, requestId?: string) =>
+    call<WeddingView>('POST', `/weddings/${w.id}/apply`, { base_version: w.plan.version, token, request_id: requestId }),
+  requests: (id: string) => call<{ requests: FamilyRequest[] }>('GET', `/weddings/${id}/requests`),
+  sendRequest: (id: string, text: string) => call<{ requests: FamilyRequest[] }>('POST', `/weddings/${id}/requests`, { text }),
+  declineRequest: (id: string, rid: string) =>
+    call<{ requests: FamilyRequest[] }>('POST', `/weddings/${id}/requests/${rid}/decline`, {}),
   undo: (w: WeddingView) =>
     call<WeddingView>('POST', `/weddings/${w.id}/undo`, { base_version: w.plan.version }),
   saveGuest: (w: WeddingView, guest: Guest) => call<WeddingView>('POST', `/weddings/${w.id}/guests`, {

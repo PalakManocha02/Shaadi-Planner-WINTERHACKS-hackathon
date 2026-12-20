@@ -81,7 +81,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins: [!Ref WebOrigin, "http://localhost:5173"]
         AllowMethods: [GET, POST, OPTIONS]
-        AllowHeaders: [content-type]
+        AllowHeaders: [content-type, x-shaadi-view]
         MaxAge: 3600
 
   Integration:

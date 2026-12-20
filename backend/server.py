@@ -38,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Shaadi-View")
         self.end_headers()
 
     def _route(self, method: str):
@@ -53,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
             except json.JSONDecodeError:
                 return self._send(400, {"error": "The request wasn't valid JSON."})
         status, payload = handle(method, self.path.split("?")[0], body, STORE, reader=READER,
-                                 hall_reader=read_hall_photos)
+                                 hall_reader=read_hall_photos, view=self.headers.get("X-Shaadi-View") or "planner")
         self._send(status, payload)
 
     def do_GET(self):

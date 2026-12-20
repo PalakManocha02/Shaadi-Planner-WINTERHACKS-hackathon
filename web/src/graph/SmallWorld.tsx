@@ -41,7 +41,7 @@ export function SmallWorld({ wedding, guests, pair, setPair, trail, open, rehear
         </button>
       </div>) : <p>No path found. Try another guest, include tablemates or link people from their profiles.</p>}
     </div>
-    {wedding.previous_assignment !== undefined && <div className="try-pair">
+    {wedding.previous_assignment !== undefined && !wedding.view && <div className="try-pair">
       <p>Rehearse seating for these two guests</p>
       <button className="quiet" onClick={() => rehearse('together')}>Sit together</button>
       <button className="quiet" onClick={() => rehearse('apart')}>Keep apart</button>

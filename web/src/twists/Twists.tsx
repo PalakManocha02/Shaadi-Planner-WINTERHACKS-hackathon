@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Clapperboard, Dice5, History, LoaderCircle,
   MessageCircle, Plus, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
-import { capacity } from '../seating'
+import { capacity, SIDE_NAMES } from '../seating'
 import { api, ApiError } from '../api'
+import { RequestInbox } from '../components/Requests'
 import type { Guest, MessageReading, Preview, WeddingView } from '../types'
 import { Holds, RulesEditor } from './Editor'
 import { Ripple } from './Ripple'
@@ -28,6 +29,8 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
   const [takes, setTakes] = useState<Preview[]>([])
   const [current, setCurrent] = useState(0)
   const [text, setText] = useState('')
+  const [reviewing, setReviewing] = useState<{ id: string; side: 'bride' | 'groom' }>()
+  const [inboxKey, setInboxKey] = useState(0)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [short, setShort] = useState(0)
@@ -115,6 +118,10 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
           </div>
         </div>
         {notice && <p className="restored" role="status"><Check/>{notice}</p>}
+        <RequestInbox key={inboxKey} weddingId={w.id} reviewing={reviewing?.id} review={r => {
+          setText(r.text); setReviewing({ id: r.id, side: r.side }); setError(''); setNothing(null)
+          root.current?.querySelector('textarea')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }}/>
         {cards.length > 0 ? <>
           <div className="deck-label"><span><Clapperboard/> Pick a scene</span>
             <button onClick={() => open(cards[Math.floor(Math.random() * cards.length)])}><Dice5/>Surprise me</button>
@@ -129,6 +136,9 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
             <div className="message-box">
               <h2><MessageCircle/>From the family chat</h2>
               <p>Try short English or Hinglish requests, one per sentence.</p>
+              {reviewing && <p className="reviewing-note">Reviewing a request from the {SIDE_NAMES[reviewing.side].toLowerCase()}.
+                {' '}Applying the plan marks it approved.
+                <button className="quiet" onClick={() => setReviewing(undefined)}>Stop reviewing</button></p>}
               <textarea aria-label="Family message" rows={3} maxLength={1000} value={text}
                 placeholder={w.sample ? 'Riya and Nani together. Add 2 to Mehra.' : guests[0].name + ' near the entrance.'}
                 onChange={e => { setText(e.target.value); setError(''); setNothing(null) }}/>
@@ -224,7 +234,8 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
                 <button className="icon" aria-label="Run again" title="Run again" disabled={!!busy || stale}
                   onClick={() => preview(held)}><RotateCcw/></button>
                 <button className="primary" disabled={!!busy || stale} onClick={() => run('Applying…', async () => {
-                  const updated = await api.apply(w, take.token)
+                  const updated = await api.apply(w, take.token, reviewing?.id)
+                  setReviewing(undefined); setInboxKey(k => k + 1)
                   onUpdate(updated)
                   open(undefined, true)
                   setText('')

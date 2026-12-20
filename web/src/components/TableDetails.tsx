@@ -5,10 +5,10 @@ import { seatColor, SEAT_WORDS } from '../seating'
 import { groupOf } from '../people'
 import { Avatar } from './Avatar'
 
-export function TableDetails({ table, tables, seated, matches, sample, ages, warmth, select, open, swap, source }: {
+export function TableDetails({ table, tables, seated, matches, sample, ages, warmth, select, open, swap, source, readOnly }: {
   table: Table; tables: Table[]; seated: Guest[]; matches: Set<string>; sample: boolean; ages: boolean; warmth?: number
   select: (id: number | null) => void; open: (id: string) => void
-  swap: (g: Guest) => void; source?: Guest
+  swap: (g: Guest) => void; source?: Guest; readOnly?: boolean
 }) {
   const features = [table.step_free && 'Step-free', table.near_entrance && 'Entrance', table.near_food && 'Buffet',
     table.near_hot_counter && 'Hot counter', table.near_dance_floor && 'Next to the dance floor',
@@ -38,9 +38,9 @@ export function TableDetails({ table, tables, seated, matches, sample, ages, war
             {ages ? SEAT_WORDS[g.age_group] : groupOf(g)}{g.known_as && <span className="nickname"> · {g.known_as}</span>}</small></span>
           {g.mobility_need && <Accessibility aria-label="Step-free required" />}
         </button>
-        <button className="icon swap" aria-label={'Swap ' + g.name} disabled={same}
+        {!readOnly && <button className="icon swap" aria-label={'Swap ' + g.name} disabled={same}
           title={source ? 'Swap with ' + g.name : 'Swap ' + g.name + ' with another guest'}
-          onClick={() => swap(g)}><ArrowLeftRight/></button>
+          onClick={() => swap(g)}><ArrowLeftRight/></button>}
       </li>)}
     </ul>
     {!seated.length && <p>No guests seated here.</p>}

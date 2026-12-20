@@ -50,6 +50,17 @@ class DynamoStore:
         item = self._item("w#" + wedding_id)
         return wedding_from_dict(_unpack(item["data"]["B"])) if item else None
 
+    def get_requests(self, wedding_id: str) -> list[dict]:
+        item = self._item("r#" + wedding_id)
+        return _unpack(item["data"]["B"]) if item else []
+
+    def put_requests(self, wedding_id: str, requests: list[dict]) -> None:
+        current = self._item("w#" + wedding_id)
+        expires = int(current["expires_at"]["N"]) if current else int(time.time()) + WEDDING_DAYS * 86400
+        self.db.put_item(TableName=self.table, Item={
+            "id": {"S": "r#" + wedding_id}, "expires_at": {"N": str(expires)},
+            "data": {"B": _pack(requests)}})
+
     def put(self, wedding: Wedding) -> None:
         version = wedding.plan.version
         current = self._item("w#" + wedding.id)
