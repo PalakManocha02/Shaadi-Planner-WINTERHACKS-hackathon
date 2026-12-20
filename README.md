@@ -42,11 +42,33 @@ fit, it says why ("3 seats short") and leaves the current plan as it is.
 **Live on AWS → [main.d1zz54rx9mnj6.amplifyapp.com/#/welcome](https://main.d1zz54rx9mnj6.amplifyapp.com/#/welcome)**
 (after the app has been idle, the first request takes about 10 seconds while Lambda starts)
 
-1. Open **Plot twists → From the family chat → Try an example → Review requests**.
+1. On the Welcome screen choose **Planner → Read a family message**, then **Try an example → Review requests**.
 2. Look over the three rules Amazon Nova found, then press **Preview changes**.
 3. See who moved and why, then choose **Apply this plan**.
 
+No login is needed. The sample wedding and all 400 guests are invented.
+
 ## ✨ What it does
+
+### Welcome, and three views of one wedding
+
+<img src="docs/readme/welcome.jpg" alt="Welcome screen: the couple, Aanya and Vihaan, and three cards: Planner, Bride's side and Groom's side" width="100%">
+
+**Who are you?** The **Planner** gets three starting points: read a family message, check winter
+comfort, or see the seating plan. The **Bride's side** and **Groom's side** see the hall and seating
+read-only and send requests to the planner. The server filters every family view: each side sees only
+its own requests, and status messages never reveal the other side's. Switch at any time with
+**View as** in the sidebar, and the logo goes back to Welcome.
+
+### Requests from families, by text or voice
+
+<img src="docs/readme/requests.jpg" alt="Planner start screen: 1 request from families is waiting, with a Review requests button" width="100%">
+
+A family types a request, or presses **Speak** and says it ("Nani ko gate se door bithao"), and sends
+it. The planner sees how many are waiting on the start screen and next to **Plot twists**, presses
+**Review** to run it through the normal message flow, and approves it by applying the new plan, or
+declines it. The family sees **Pending**, **Approved** or **Declined**. Voice uses the browser's own
+speech recognition in Indian English, and the planner's message box has the same **Speak** button.
 
 ### Family message → rules → new seating
 
@@ -56,6 +78,11 @@ Each request becomes its own rule, quoted from the message. Uncheck it, change
 it or delete it. A name that matches two people turns into a question
 ("Which Riya: Riya Sharma or Riya Kapoor?"). Requests like "book a cab" are
 listed as **Not handled**.
+
+Rules can keep guests together or apart, or seat them **near** or **away from** the entrance or
+food. "Kamla Sharma ko thand lagti hai, gate se door bithao" (she feels the cold, seat her away from
+the gate) becomes **Keep away from: Entrance**. Words like *door*, *far*, *away* or *paas mat* never
+become "near"; if the reading is unclear, the planner is asked.
 
 <img src="docs/readme/changes.jpg" alt="The ripple effect: 5 moved, 5 arriving, 6 cancelled, with each moved guest's old and new table and the reason" width="100%">
 
@@ -92,6 +119,23 @@ cold tables where elders or infants sit. Tap to place heaters (or press **Place 
 drag them around, and watch the **Winter estimate** update: shawls, blankets, extra heaters, and the
 share of elders and infants at Warm tables (49% → 100% on the sample). It's a planning estimate, not
 a measured temperature, and it never moves guests by itself.
+
+**Winter comfort** in the sidebar opens this view, and the legend counts live, for example
+"18 elders and infants at 9 cold or cool tables". If someone who needs a step-free table asks to sit
+away from the entrance, and every step-free table is by the entrance, the preview says so and offers
+**Add a heater near Table 1**. That opens this view with the heater already placed. Nobody is re-seated.
+
+### 🌫️ Late arrivals
+
+<img src="docs/readme/late-arrivals.jpg" alt="Late arrivals: tables with a LATE badge, and the panel with the wedding start, fog allowance and a travelling group reaching the venue at 7:40 PM, 40 minutes late" width="100%">
+
+Winter fog delays trains and cars. Choose **Late arrivals** in the seat colours menu (planner only),
+enter the wedding start, **your fog allowance, not a forecast**, and each travelling group: who, where
+they arrive, when, and the drive time. The app works out when each group reaches the venue
+(arrival + drive + fog) and how late that is, using full dates so arrivals after midnight work.
+Affected tables get a **LATE** badge ("6 of 10 guests arriving about 7:40 PM") and a summary says
+"22 guests at 3 tables arriving late. Hold their seats and serve them later." Change the fog
+allowance and everything updates. It only shows information; nobody is moved.
 
 ### Your hall, drafted from photos
 
@@ -145,7 +189,7 @@ screen says so.
 |---|---|
 | One seat per guest, up to the table capacity | 1. Move the fewest existing guests |
 | Mobility needs get a step-free table | 2. Keep each family at one table |
-| Every rule the planner approved | 3. Elders near the entrance, away from the speakers |
+| Every rule the planner approved (together, apart, near or away from the entrance or food) | 3. Elders near the entrance, away from the speakers |
 | | 4. Infants away from the speakers, with stroller space |
 | | 5. Children near the food, away from the hot counter |
 | | 6. Guests who share a tag sit together |
@@ -308,6 +352,11 @@ SKIP_IMAGE=1 ./deploy/deploy.sh    # web app or stack changes only
 - [x] Deployed on AWS: Amplify, API Gateway, Lambda, DynamoDB, Bedrock
 - [x] Extra: custom halls drafted from photos by Amazon Nova
 - [x] Extra: Winter comfort, with a warmth map, heaters and a winter estimate
+- [x] Extra: "Keep away from" rules, with a heater offer when step-free access rules out a move
+- [x] Extra: Planner, bride's side and groom's side views, with family requests the planner approves
+- [x] Extra: Welcome screen and a start screen for each role
+- [x] Extra: Late arrivals, with a fog allowance and Late badges on the hall
+- [x] Extra: Voice input for family requests and family messages
 
 **Submission**
 
