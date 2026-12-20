@@ -173,12 +173,12 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
       </div>
       {playing && <PhotoRelay relay={relay} close={endRelay}/>}
       {!playing && estimate && !printing && <div className="side-stack">
-        <WinterPanel estimate={estimate} controls={heaterControls} before={scoreBefore} after={scoreAfter} autoPlace={autoPlace} readOnly={readOnly}/>
         {table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
         matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} warmth={warmth?.get(table.id)} swap={guest => {
           board.current?.scrollTo(0, 0)
           swap.pick(guest)
         }} source={swap.source} readOnly={readOnly}/>}
+        <WinterPanel estimate={estimate} controls={heaterControls} before={scoreBefore} after={scoreAfter} autoPlace={autoPlace} readOnly={readOnly}/>
       </div>}
       {!playing && !(estimate && !printing) && table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
         matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} warmth={warmth?.get(table.id)} swap={guest => {
