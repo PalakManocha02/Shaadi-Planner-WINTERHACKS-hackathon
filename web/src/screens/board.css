@@ -259,13 +259,19 @@
 .warmth-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; font-weight: 600; margin: -4px 0 11px }
 .warmth-line small { flex-basis: 100%; font-weight: 400; color: var(--muted); font-size: 12px }
 .warmth-line .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block }
-.side-stack { display: flex; flex-direction: column; gap: clamp(12px,1.4cqw,18px); min-width: 0; min-height: 0 }
-.side-stack .table-details { flex: 1 }
+.side-stack {
+  display: flex; flex-direction: column; gap: clamp(12px,1.4cqw,18px); min-width: 0; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 2px 4px 14px; margin: -2px -4px 0;
+}
+.side-stack .table-details { flex: none; height: min(620px, max(460px, 100%)) }
 .winter-panel {
   flex: none; padding: 17px 18px; border-radius: 26px; border: 1px solid var(--line);
   box-shadow: var(--shadow), var(--bevel); background: var(--surface);
 }
-@container seating (max-width: 676px) { .side-stack { flex: none } }
+@container seating (max-width: 676px) {
+  .side-stack { flex: none; overflow: visible; padding: 0; margin: 0 }
+  .side-stack .table-details { height: auto }
+}
 .winter-panel h2 { font-size: 15px; margin: 0 0 10px; font-weight: 700 }
 .winter-stats { display: grid; gap: 8px }
 .winter-stat { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--well) }
