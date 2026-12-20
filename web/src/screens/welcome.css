@@ -32,3 +32,15 @@
 .requests-start { display: grid; gap: 12px; align-content: start; height: 100%; overflow: auto }
 .requests-start .see-plan { justify-self: start; margin: 20px var(--gutter) 0; gap: 8px }
 .board-legend .tap-hint { flex-basis: 100%; order: 10 }
+.waiting-requests {
+  display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; text-align: left; margin: 4px 0 8px;
+  padding: 16px 18px; border-radius: 20px; background: var(--tint); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.waiting-requests > svg { width: 26px; height: 26px; color: var(--accent); flex: none }
+.waiting-requests span { flex: 1 }
+.waiting-requests b { display: block; font-size: 16px }
+.waiting-requests small { color: var(--secondary) }
+.waiting-requests button { gap: 6px; flex: none }
+.nav-count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; font-size: 12px; line-height: 20px;
+  text-align: center; color: #fff; background: var(--highlight) }
+@media (max-width: 760px) { .waiting-requests { flex-wrap: wrap } }

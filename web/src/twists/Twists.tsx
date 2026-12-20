@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Clapperboard, Dice5, History, LoaderCircle,
   Flame, MessageCircle, Plus, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
+import { VoiceInput } from '../components/VoiceInput'
 import { capacity, SIDE_NAMES } from '../seating'
 import { api, ApiError } from '../api'
 import { RequestInbox } from '../components/Requests'
@@ -147,6 +148,10 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start, warmNear }: 
               <textarea aria-label="Family message" rows={3} maxLength={1000} value={text}
                 placeholder={w.sample ? 'Riya and Nani together. Add 2 to Mehra.' : guests[0].name + ' near the entrance.'}
                 onChange={e => { setText(e.target.value); setError(''); setNothing(null) }}/>
+              <div className="voice-row">
+                <VoiceInput label="Dictate by voice" disabled={!!busy}
+                  onText={spoken => { setText(t => ((t.trim() ? t.trim() + ' ' : '') + spoken).slice(0, 1000)); setError(''); setNothing(null) }}/>
+              </div>
               {alert}
               {nothing && <div className="no-change" role="status">
                 <p><strong>I didn't find a seating change here.</strong> Nothing was changed.</p>
