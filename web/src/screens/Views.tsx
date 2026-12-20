@@ -51,8 +51,8 @@ export function GuestList({ wedding, visible, open }: Props) {
   )
 }
 
-const NO_3D = '3D is off in Warmth: heaters and warmth colours are drawn on the 2D map.'
-const NO_3D_LATE = '3D is off in Late arrivals: the Late badges are drawn on the 2D map.'
+const NO_3D = 'Warmth is drawn on the 2D map. Choosing 3D switches back to group colours.'
+const NO_3D_LATE = 'Late badges are drawn on the 2D map. Choosing 3D switches back to group colours.'
 const Hall3D = lazy(() => import('../components/Hall3D').then(m => ({ default: m.Hall3D })))
 
 export function Seating({ wedding, visible, open, tableId, selectTable, title, date, expanded, expand,
@@ -159,8 +159,15 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
         <button className="quiet" onClick={() => window.print()} aria-label="Print seating plan" title="Print map and table lists"><Printer/><span>Print plan</span></button>
         <div className="segment">
           <button aria-pressed={!spatial} onClick={() => setSpatial(false)}><Layers2 />2D</button>
-          <button aria-pressed={spatial && !flat} disabled={flat} aria-describedby={flat ? 'no-3d' : undefined}
-            title={flat ? (warm ? NO_3D : NO_3D_LATE) : undefined} onClick={() => setSpatial(true)}><Box />3D</button>
+          <button aria-pressed={spatial && !flat} aria-describedby={flat ? 'no-3d' : undefined}
+            title={flat ? (warm ? NO_3D : NO_3D_LATE) : undefined} onClick={() => {
+              if (flat) {
+                sessionStorage.setItem('seat-colors', 'group')
+                setColors('group')
+                onColors?.('group')
+              }
+              setSpatial(true)
+            }}><Box />3D</button>
         </div>
         <button className="quiet" onClick={expand} aria-label={expanded ? 'Exit focus mode' : 'Focus mode'} title="Toggle focus mode">
           {expanded ? <Minimize/> : <Maximize/>}</button>
