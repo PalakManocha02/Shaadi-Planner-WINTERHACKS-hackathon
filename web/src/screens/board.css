@@ -396,3 +396,13 @@ span.heater { cursor: default }
 .travel-result.late { color: var(--gold) }
 .travel > button { justify-self: start }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+
+/* Voice input */
+.voice-input { display: inline-flex; align-items: center; gap: 8px; margin-left: auto }
+.voice-button { gap: 6px }
+.voice-button svg { width: 16px; height: 16px }
+.voice-button.listening { color: #fff; background: var(--highlight); border-color: transparent; animation: voice-pulse 1.2s ease-in-out infinite }
+.voice-input small { color: var(--muted); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.voice-input .voice-problem { color: var(--accent); white-space: normal }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--highlight) 25%, transparent) } }
+@media (prefers-reduced-motion: reduce) { .voice-button.listening { animation: none } }

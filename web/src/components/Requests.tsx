@@ -3,6 +3,7 @@ import { Check, CircleDashed, Inbox, RefreshCw, Send, X } from 'lucide-react'
 import { api } from '../api'
 import type { FamilyRequest, Role } from '../types'
 import { SIDE_NAMES } from '../seating'
+import { VoiceInput } from './VoiceInput'
 
 const STATUS = {
   pending: { label: 'Pending', icon: CircleDashed },
@@ -54,6 +55,7 @@ export function FamilyRequests({ weddingId, side }: { weddingId: string; side: E
         onChange={e => setText(e.target.value)}/>
       <div className="request-actions">
         <small>{text.length}/1000 · The planner reviews every request.</small>
+        <VoiceInput disabled={busy} onText={spoken => setText(t => ((t.trim() ? t.trim() + ' ' : '') + spoken).slice(0, 1000))}/>
         <button className="primary" disabled={!text.trim() || busy}>{busy ? 'Sending…' : 'Send request'}</button>
       </div>
     </form>
