@@ -44,6 +44,7 @@ export default function App() {
         if (!active) return
         if (!id) {
           sample.current = null
+          sessionStorage.setItem('sample-wedding', w.id)
           window.history.replaceState(null, '', '#/w/' + w.id)
           setId(w.id)
         }
@@ -61,7 +62,11 @@ export default function App() {
     setChoosing(role)
     setWelcomeError('')
     setViewAs('planner')
-    api.openSample().then(async planned => {
+    // Reuse this browser session's sample, so requests sent as a family are there for the planner.
+    const kept = sessionStorage.getItem('sample-wedding')
+    const sample = kept ? api.get(kept).catch(() => api.openSample()) : api.openSample()
+    sample.then(async planned => {
+      sessionStorage.setItem('sample-wedding', planned.id)
       setViewAs(role)
       const w = role === 'planner' ? planned : await api.get(planned.id)
       sessionStorage.setItem('start-screen', role)

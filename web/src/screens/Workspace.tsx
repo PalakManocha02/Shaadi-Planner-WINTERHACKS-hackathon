@@ -105,6 +105,15 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [modal, setModal] = useState<Modal>(null)
   const [passFor, setPassFor] = useState<string>()
   const [session, setSession] = useState(0)
+  // Requests from families waiting for the planner. Refreshed whenever the planner changes screen.
+  const [waiting, setWaiting] = useState(0)
+  useEffect(() => {
+    if (role !== 'planner') return
+    let live = true
+    api.requests(wedding.id).then(r => { if (live) setWaiting(r.requests.filter(x => x.status === 'pending').length) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [role, view, planStart, session, wedding.id, wedding.plan.version])
   const [start, setStart] = useState<Scenario>()
   const [pair, setPair] = useState<Pair>()
   const [winter, setWinter] = useState(() => sessionStorage.getItem('seat-colors') === 'warmth')
@@ -306,7 +315,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
               setMobileMenu(false)
               setPlanStart(false)
               setView(id)
-            }}><Icon/>{label}</button>
+            }}><Icon/>{label}{id === 'twists' && waiting > 0 && <span className="nav-count" aria-hidden="true"
+              title={waiting + ' waiting'}>{waiting}</span>}</button>
             return tab
           })}
         </nav>
@@ -351,7 +361,12 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
       </header>
       <div className="content" inert={mobileMenu}>
         <Suspense fallback={<p className="loading">Opening view…</p>}>
-        {planStart && !family && <PlannerStart choose={startWith}/>}
+        {planStart && !family && <PlannerStart choose={startWith} waiting={waiting} review={() => {
+          setPlanStart(false)
+          if (!session) setSession(1)
+          setView('twists')
+          requestAnimationFrame(() => document.querySelector('.request-inbox')?.scrollIntoView({ block: 'start' }))
+        }}/>}
         {shown === 'graph' && <div className={'network-view' + (pair ? ' tracing' : '')}>
           <Graph dark={dark} guests={visible} sample={wedding.sample} title={event.name} trail={trail} trace={() => trace()}
             selected={selected} onOpen={open} expanded={expanded} onExpand={() => setExpanded(!expanded)} />
