@@ -19,6 +19,8 @@ export interface MapProps {
   chilly?: Set<number>
   /** Heaters to draw and edit on the floor (Warmth view, 2D only). */
   heating?: { layout: Layout; controls: HeaterControls; readOnly?: boolean }
+  /** Late arrivals: a note per table with late guests, such as "6 of 10 guests arriving about 7:40 PM". */
+  late?: Map<number, string>
   onSelect: (table: number) => void
 }
 
@@ -38,7 +40,7 @@ function Garland() {
   </svg>
 }
 
-export function HallMap({ tables, guests, assignment, selected, highlighted, matches, ages, onSelect, relay, warmth, chilly, heating }: MapProps) {
+export function HallMap({ tables, guests, assignment, selected, highlighted, matches, ages, onSelect, relay, warmth, chilly, heating, late }: MapProps) {
   const { row: rows, col: cols } = tables[tables.length - 1]
   const entrance = sideOf(tables, 'near_entrance') ?? 'left'
   const food = sideOf(tables, 'near_food') ?? 'right'
@@ -62,10 +64,11 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
           const w = warmth?.get(t.id)
           const band = w === undefined ? undefined : bandOf(w)
           const description = describeTable(t, seated) + (band ? ', ' + BAND_WORDS[band] + ', warmth ' + Math.round(w!) +
-            (chilly?.has(t.id) ? ', elders or infants in the cold' : '') : '')
+            (chilly?.has(t.id) ? ', elders or infants in the cold' : '') : '') +
+            (late?.has(t.id) ? ', late: ' + late.get(t.id) : '')
           return <button key={t.id} aria-pressed={selected === t.id} data-table={t.id}
             title={description} aria-label={description + (lit ? relay ? ', photo relay' : ', filter match' : '')}
-            className={['hall-table', lit ? 'lit' : highlighted.size ? 'dim' : '', band ? 'band-' + band : ''].join(' ')}
+            className={['hall-table', lit ? 'lit' : highlighted.size ? 'dim' : '', band ? 'band-' + band : '', late?.has(t.id) ? 'is-late' : ''].join(' ')}
             onClick={() => onSelect(t.id)}
             onKeyDown={e => {
               const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]
@@ -77,6 +80,7 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
             <span className="place" aria-hidden="true">
               <span className="tabletop">{t.id}</span>
               {band && chilly?.has(t.id) && <span className="chill-mark"><Snowflake/></span>}
+              {late?.has(t.id) && <span className="late-mark">Late</span>}
               {Array.from({ length: t.capacity }, (_, i) => {
                 const g = seated[i]
                 const angle = i * Math.PI * 2 / t.capacity

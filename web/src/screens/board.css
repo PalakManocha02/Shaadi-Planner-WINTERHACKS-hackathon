@@ -369,3 +369,30 @@ span.heater { cursor: default }
 .sidebar .event:disabled svg { display: none }
 .view-as { margin-bottom: 12px }
 .view-note { margin-top: -6px; margin-bottom: 12px }
+
+/* Late arrivals */
+.late-mark {
+  position: absolute; left: 50%; bottom: -6%; transform: translateX(-50%); z-index: 1; padding: 1px 6px;
+  font: 700 clamp(8px, 1.1cqw, 11px)/1.4 'DM Sans Variable', sans-serif; letter-spacing: .04em; text-transform: uppercase;
+  border-radius: 999px; color: #fff; background: var(--gold); box-shadow: 0 0 0 1.5px var(--surface);
+}
+.hall-table.is-late .tabletop { box-shadow: 0 0 0 3px var(--gold) }
+.late-key { display: inline-block; margin-right: 6px; padding: 0 6px; font: 700 10px/1.6 'DM Sans Variable', sans-serif;
+  text-transform: uppercase; font-style: normal; border-radius: 999px; color: #fff; background: var(--gold) }
+.arrivals-panel { display: grid; gap: 10px }
+.arrivals-panel h2 { margin: 0 }
+.arrivals-panel h3 { font-size: 14px; margin: 6px 0 0 }
+.arrivals-summary { font-weight: 650; padding: 10px 12px; border-radius: 14px; background: var(--well) }
+.arrivals-selected { font-size: 13.5px; color: var(--gold); font-weight: 600 }
+.arrivals-fields, .travel { display: grid; gap: 8px }
+.arrivals-panel label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--secondary) }
+.arrivals-panel label > span:first-child:not(.with-unit) { display: flex; align-items: center; gap: 5px }
+.arrivals-panel label svg { width: 15px; height: 15px }
+.arrivals-panel input, .arrivals-panel select { min-height: 36px; width: 100%; min-width: 0 }
+.with-unit { display: flex; align-items: center; gap: 8px; font-weight: 500 }
+.with-unit input { width: 90px }
+.travel { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--well) }
+.travel-result { font-size: 13px; color: var(--success) }
+.travel-result.late { color: var(--gold) }
+.travel > button { justify-self: start }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
