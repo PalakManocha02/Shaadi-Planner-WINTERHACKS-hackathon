@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://main.d1zz54rx9mnj6.amplifyapp.com"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open%20the%20app-b63a55?style=for-the-badge"></a>
+  <a href="https://main.d1zz54rx9mnj6.amplifyapp.com/#/welcome"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open%20the%20app-b63a55?style=for-the-badge"></a>
   <img alt="Amazon Nova on Bedrock" src="https://img.shields.io/badge/Amazon%20Nova-Bedrock-ff9900?style=for-the-badge&logo=amazonwebservices&logoColor=white">
   <img alt="OR-Tools CP-SAT" src="https://img.shields.io/badge/OR--Tools-CP--SAT-4285f4?style=for-the-badge&logo=google&logoColor=white">
   <img alt="React and Three.js" src="https://img.shields.io/badge/React-Three.js-61dafb?style=for-the-badge&logo=react&logoColor=black">
@@ -39,7 +39,7 @@ fit, it says why ("3 seats short") and leaves the current plan as it is.
 
 ## 🚀 Try it in a minute
 
-**Live on AWS → [main.d1zz54rx9mnj6.amplifyapp.com](https://main.d1zz54rx9mnj6.amplifyapp.com)**
+**Live on AWS → [main.d1zz54rx9mnj6.amplifyapp.com/#/welcome](https://main.d1zz54rx9mnj6.amplifyapp.com/#/welcome)**
 (after the app has been idle, the first request takes about 10 seconds while Lambda starts)
 
 1. Open **Plot twists → From the family chat → Try an example → Review requests**.

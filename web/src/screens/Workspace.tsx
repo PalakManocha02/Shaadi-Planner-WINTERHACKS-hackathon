@@ -12,6 +12,7 @@ import { api, getViewAs, setViewAs } from '../api'
 import { FamilyRequests } from '../components/Requests'
 import { GuestForm, Profile } from './Profile'
 import { StartScreen } from './StartScreen'
+import { PlannerStart, type StartChoice } from './Welcome'
 import { GuestList, Seating } from './Views'
 import { draft, type Scenario } from '../twists/scenarios'
 import { heaterNear, layoutOf, type Heater } from '../winter'
@@ -82,7 +83,12 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
 }) {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [event, setEvent] = useState(() => weddingInfo(wedding))
-  const [view, setView] = useState<View>('map')
+  // Set by the Welcome screen: open this role's start screen once.
+  const [startFor] = useState(() => sessionStorage.getItem('start-screen'))
+  useEffect(() => { sessionStorage.removeItem('start-screen') }, [])
+  const [view, setView] = useState<View>(startFor === 'bride' || startFor === 'groom' ? 'requests' : 'map')
+  const [planStart, setPlanStart] = useState(startFor === 'planner')
+  const shown = planStart ? null : view
   const [role, setRole] = useState<Role>(getViewAs)
   const family = role !== 'planner'
   const [expanded, setExpanded] = useState(false)
@@ -94,7 +100,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [selected, setSelected] = useState<string>()
-  const [table, setTable] = useState<number | null>(() => wedding.tables.find(t => Object.values(wedding.plan.assignment).includes(t.id))?.id ?? null)
+  const [table, setTable] = useState<number | null>(() => startFor ? null
+    : wedding.tables.find(t => Object.values(wedding.plan.assignment).includes(t.id))?.id ?? null)
   const [modal, setModal] = useState<Modal>(null)
   const [passFor, setPassFor] = useState<string>()
   const [session, setSession] = useState(0)
@@ -111,11 +118,12 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
       const layout = layoutOf(wedding.tables, sideOf(wedding.tables, 'near_entrance') ?? 'left')
       const spot = heaterNear(layout, near, heaters)
       if (spot) sessionStorage.setItem(storeKey, JSON.stringify([...heaters, { id: 'near' + Date.now().toString(36), ...spot }]))
-      setTable(near)
     }
+    setTable(near ?? null)
     setWinter(true)
+    setPlanStart(false)
     setMapKey(k => k + 1)
-    filter()
+    setPair(undefined); setGroup(''); setTag('')
     setMobileMenu(false)
     setView('map')
   }
@@ -223,6 +231,27 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
     setView('graph')
   }
 
+  function startWith(choice: StartChoice) {
+    setPlanStart(false)
+    if (choice === 'winter') return openWinter()
+    if (choice === 'map' && winter) {
+      sessionStorage.setItem('seat-colors', 'group')
+      setWinter(false)
+      setMapKey(k => k + 1)
+    }
+    if (choice === 'twists') {
+      if (!session) setSession(1)
+      // The Plot twists view loads on demand: put the cursor in the message box once it appears.
+      let tries = 0
+      const focus = () => {
+        const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Family message"]')
+        if (box) box.focus()
+        else if (tries++ < 60) setTimeout(focus, 50)
+      }
+      setTimeout(focus, 0)
+    }
+    setView(choice === 'twists' ? 'twists' : 'map')
+  }
   function rehearse(type: 'together' | 'apart') {
     if (!pair) return
     setStart({
@@ -240,7 +269,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
       {mobileMenu && <button aria-label="Dismiss sidebar" className="scrim" onClick={() => setMobileMenu(false)}/>}
       <aside className="sidebar" aria-label="Wedding workspace">
         <div className="brand">
-          <img src="/favicon.svg" alt="" />Shaadi Planner
+          <a className="brand-link" href="#/welcome" title="Back to the welcome screen"><img src="/favicon.svg" alt="" />Shaadi Planner</a>
           <button className="icon desktop" title="Collapse sidebar" aria-label="Collapse sidebar" onClick={() => setCollapsed(true)}><PanelLeft /></button>
           <button className="icon mobile" aria-label="Close menu" onClick={() => setMobileMenu(false)}><X /></button>
         </div>
@@ -252,7 +281,8 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         <label className="view-as"><span><Eye/>View as</span>
           <select value={role} onChange={async e => {
             const next = e.target.value as Role
-            setViewAs(next); setRole(next); setView('map'); setSession(0); setSelected(undefined); show(null)
+            setViewAs(next); setRole(next); setSession(0); setSelected(undefined); show(null)
+            setPlanStart(next === 'planner'); setView(next === 'planner' ? 'map' : 'requests'); setTable(null)
             try { onUpdate(await api.get(wedding.id)) }
             catch (err) { setMessage(err instanceof Error ? err.message : "That view couldn't load.") }
           }}>
@@ -265,7 +295,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
           {tabs.map(([id, label, Icon]) => {
             if (id === 'relay' && new Set(Object.values(wedding.plan.assignment)).size < 2) return null
             if ((id === 'twists' && family) || (id === 'requests' && !family)) return null
-            const tab = <button key={id} aria-pressed={view === id && !(id === 'map' && winter)} onClick={() => {
+            const tab = <button key={id} aria-pressed={shown === id && !(id === 'map' && winter)} onClick={() => {
               if (id === 'twists' || id === 'relay') filter()
               if (id === 'twists' && !session) setSession(1)
               if (id === 'map' && winter) {
@@ -274,6 +304,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
                 setMapKey(k => k + 1)
               }
               setMobileMenu(false)
+              setPlanStart(false)
               setView(id)
             }}><Icon/>{label}</button>
             return tab
@@ -281,7 +312,7 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
         </nav>
         <div className="side-group" role="group" aria-labelledby="season-heading">
           <h3 id="season-heading">Season</h3>
-          <button aria-pressed={view === 'map' && winter} onClick={() => openWinter()}><Snowflake/>Winter comfort</button>
+          <button aria-pressed={shown === 'map' && winter} onClick={() => openWinter()}><Snowflake/>Winter comfort</button>
         </div>
         <footer>
           {!family && <button onClick={() => show('import')}><FileUp />Import guests</button>}
@@ -320,19 +351,23 @@ export function Workspace({ wedding, onOpen, onUpdate }: {
       </header>
       <div className="content" inert={mobileMenu}>
         <Suspense fallback={<p className="loading">Opening view…</p>}>
-        {view === 'graph' && <div className={'network-view' + (pair ? ' tracing' : '')}>
+        {planStart && !family && <PlannerStart choose={startWith}/>}
+        {shown === 'graph' && <div className={'network-view' + (pair ? ' tracing' : '')}>
           <Graph dark={dark} guests={visible} sample={wedding.sample} title={event.name} trail={trail} trace={() => trace()}
             selected={selected} onOpen={open} expanded={expanded} onExpand={() => setExpanded(!expanded)} />
           {pair && <SmallWorld guests={visible} wedding={wedding} pair={pair} setPair={setPair}
             trail={trail ?? []} open={open} rehearse={rehearse} />}
         </div>}
-        {view === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
-        {(view === 'map' || view === 'relay') && <Seating key={view + wedding.plan.version + '-' + mapKey} onColors={c => setWinter(c === 'warmth')} playing={view === 'relay'} endRelay={() => setView('map')} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
+        {shown === 'list' && <GuestList wedding={wedding} visible={visible} open={open} />}
+        {(shown === 'map' || shown === 'relay') && <Seating key={view + wedding.plan.version + '-' + mapKey} onColors={c => setWinter(c === 'warmth')} playing={view === 'relay'} endRelay={() => setView('map')} wedding={wedding} visible={visible} open={open} tableId={table} selectTable={setTable}
           title={event.name} date={event.date ? date : ''} filterName={group || (tag && '# ' + tagName(tag))} clear={() => filter()}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           update={w => { onUpdate(w); setSession(0); setStart(undefined) }} readOnly={family} />}
-        {view === 'requests' && family && <FamilyRequests key={role} weddingId={wedding.id} side={role}/>}
-        {session > 0 && <div className="twist-host" hidden={view !== 'twists'}>
+        {shown === 'requests' && family && <div className="requests-start">
+          <button className="quiet see-plan" onClick={() => setView('map')}><Armchair/>See the seating plan</button>
+          <FamilyRequests key={role} weddingId={wedding.id} side={role}/>
+        </div>}
+        {session > 0 && <div className="twist-host" hidden={shown !== 'twists'}>
           <Twists key={session} wedding={wedding} guests={guests} pass={seatPass} start={start}
             onUpdate={w => { onUpdate(w); filter() }} warmNear={family ? undefined : openWinter} />
         </div>}

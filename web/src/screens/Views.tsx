@@ -174,6 +174,7 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
             <span><i className="chill-key"><Snowflake/></i>{chillyLabel}</span>
             <span className="estimate-note">Planning estimate, not a measured temperature. <span id="no-3d">{NO_3D}</span></span>
           </>}
+          {!table && !playing && !printing && <span className="tap-hint">Tap a table to see who's sitting there.</span>}
           {!warm && key.length <= 6 && key.map(([label, color]) => <span key={label}><i className="dot" style={{background:color}}/>{label}</span>)}
           {!warm && !ages && count < seats && <span><i className="dot vacant"/>Free seat</span>}
         </div>
