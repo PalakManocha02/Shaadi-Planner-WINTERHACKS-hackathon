@@ -1,11 +1,12 @@
 import { Accessibility, ArrowLeftRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { Guest, Table } from '../types'
+import { BAND_WORDS, bandOf } from '../winter'
 import { seatColor, SEAT_WORDS } from '../seating'
 import { groupOf } from '../people'
 import { Avatar } from './Avatar'
 
-export function TableDetails({ table, tables, seated, matches, sample, ages, select, open, swap, source }: {
-  table: Table; tables: Table[]; seated: Guest[]; matches: Set<string>; sample: boolean; ages: boolean
+export function TableDetails({ table, tables, seated, matches, sample, ages, warmth, select, open, swap, source }: {
+  table: Table; tables: Table[]; seated: Guest[]; matches: Set<string>; sample: boolean; ages: boolean; warmth?: number
   select: (id: number | null) => void; open: (id: string) => void
   swap: (g: Guest) => void; source?: Guest
 }) {
@@ -22,6 +23,9 @@ export function TableDetails({ table, tables, seated, matches, sample, ages, sel
       <button className="icon" aria-label="Close table details" onClick={() => select(null)}><X/></button>
     </div>
     <p className="table-id">{seated.length} of {table.capacity} seats filled</p>
+    {warmth !== undefined && <p className={'warmth-line band-' + bandOf(warmth)}>
+      <i className={'dot band-dot ' + bandOf(warmth)}/>{BAND_WORDS[bandOf(warmth)]} · warmth {Math.round(warmth)} of 100
+      <small>Planning estimate, not a measured temperature.</small></p>}
     {!!features.length && <div className="table-features">
       {features.map(f => <span key={String(f)}>{f === 'Step-free' && <Accessibility/>}{f}</span>)}
     </div>}

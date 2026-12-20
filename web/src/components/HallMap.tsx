@@ -1,4 +1,6 @@
-import { LogIn, Music2, Utensils } from 'lucide-react'
+import { LogIn, Music2, Snowflake, Utensils } from 'lucide-react'
+import { BAND_WORDS, bandOf, type Layout } from '../winter'
+import { HeaterLayer, type HeaterControls } from './HeaterLayer'
 import { describeTable, seatColor, seatedAt, sideOf } from '../seating'
 import type { Guest, Table } from '../types'
 
@@ -11,6 +13,12 @@ export interface MapProps {
   matches: Set<string>
   ages: boolean
   relay?: boolean
+  /** Warmth per table (0-100) when the Warmth view is on. */
+  warmth?: Map<number, number>
+  /** Tables where elders or infants sit in the cold or cool. */
+  chilly?: Set<number>
+  /** Heaters to draw and edit on the floor (Warmth view, 2D only). */
+  heating?: { layout: Layout; controls: HeaterControls }
   onSelect: (table: number) => void
 }
 
@@ -30,7 +38,7 @@ function Garland() {
   </svg>
 }
 
-export function HallMap({ tables, guests, assignment, selected, highlighted, matches, ages, onSelect, relay }: MapProps) {
+export function HallMap({ tables, guests, assignment, selected, highlighted, matches, ages, onSelect, relay, warmth, chilly, heating }: MapProps) {
   const { row: rows, col: cols } = tables[tables.length - 1]
   const entrance = sideOf(tables, 'near_entrance') ?? 'left'
   const food = sideOf(tables, 'near_food') ?? 'right'
@@ -51,10 +59,13 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
         {tables.map(t => {
           const seated = seatedAt(guests, assignment, t.id)
           const lit = highlighted.has(t.id)
-          const description = describeTable(t, seated)
+          const w = warmth?.get(t.id)
+          const band = w === undefined ? undefined : bandOf(w)
+          const description = describeTable(t, seated) + (band ? ', ' + BAND_WORDS[band] + ', warmth ' + Math.round(w!) +
+            (chilly?.has(t.id) ? ', elders or infants in the cold' : '') : '')
           return <button key={t.id} aria-pressed={selected === t.id} data-table={t.id}
             title={description} aria-label={description + (lit ? relay ? ', photo relay' : ', filter match' : '')}
-            className={['hall-table', lit ? 'lit' : highlighted.size ? 'dim' : ''].join(' ')}
+            className={['hall-table', lit ? 'lit' : highlighted.size ? 'dim' : '', band ? 'band-' + band : ''].join(' ')}
             onClick={() => onSelect(t.id)}
             onKeyDown={e => {
               const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]
@@ -65,6 +76,7 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
             }}>
             <span className="place" aria-hidden="true">
               <span className="tabletop">{t.id}</span>
+              {band && chilly?.has(t.id) && <span className="chill-mark"><Snowflake/></span>}
               {Array.from({ length: t.capacity }, (_, i) => {
                 const g = seated[i]
                 const angle = i * Math.PI * 2 / t.capacity
@@ -78,6 +90,7 @@ export function HallMap({ tables, guests, assignment, selected, highlighted, mat
             </span>
           </button>
         })}
+        {heating && <HeaterLayer layout={heating.layout} controls={heating.controls}/>}
       </div>
       <span className={'way ' + food}><Utensils/>Buffet</span>
     </div>

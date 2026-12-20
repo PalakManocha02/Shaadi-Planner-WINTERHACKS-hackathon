@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Box, ChevronRight, Layers2, Maximize, Minimize, Printer, UsersRound, CircleDot, Armchair, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Box, Snowflake, ChevronRight, Layers2, Maximize, Minimize, Printer, UsersRound, CircleDot, Armchair, X } from 'lucide-react'
 import { PhotoRelay, CHALLENGES } from '../components/PhotoRelay'
 import { usePhotoRelay } from '../components/usePhotoRelay'
 import { useSwap } from '../components/Swap'
@@ -8,7 +8,9 @@ import { HallMap } from '../components/HallMap'
 import { flushSync } from 'react-dom'
 import { TableDetails } from '../components/TableDetails'
 import { colorOf, groupOf, tagName } from '../people'
-import { ageColors, capacity, freeSeats, seatedAt, SEAT_WORDS } from '../seating'
+import { ageColors, capacity, freeSeats, seatedAt, SEAT_WORDS, sideOf } from '../seating'
+import { BAND_WORDS, bandOf, layoutOf, placeHeaters, sensitiveByTable, warmthMap, warmthScore, winterEstimate, type Heater } from '../winter'
+import { WinterPanel } from '../components/WinterPanel'
 import type { Guest, WeddingView } from '../types'
 
 type Props = { wedding: WeddingView; visible: Guest[]; open: (id: string) => void }
@@ -62,11 +64,38 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
     sessionStorage.setItem('hall-view', on ? '3d' : '2d')
     pickSpatial(on)
   }
-  const [ages, setAges] = useState(() => sessionStorage.getItem('seat-colors') === 'age')
+  const [colors, setColors] = useState(() => sessionStorage.getItem('seat-colors') ?? 'group')
+  const warm = colors === 'warmth'
+  const ages = colors !== 'group'
+  const heaterKey = 'heaters-' + wedding.id
+  const loadHeaters = (key: string): Heater[] => JSON.parse(sessionStorage.getItem(key) ?? '[]')
+  const [stored, storeHeaters] = useState(() => ({ key: heaterKey, list: loadHeaters(heaterKey) }))
+  if (stored.key !== heaterKey) storeHeaters({ key: heaterKey, list: loadHeaters(heaterKey) })
+  const heaters = stored.key === heaterKey ? stored.list : loadHeaters(heaterKey)
+  const [placing, setPlacing] = useState(false)
+  function setHeaters(h: Heater[]) {
+    sessionStorage.setItem(heaterKey, JSON.stringify(h))
+    storeHeaters({ key: heaterKey, list: h })
+  }
+  const heaterControls = { heaters, setHeaters, placing, setPlacing }
+  const layout = useMemo(() => layoutOf(tables, sideOf(tables, 'near_entrance') ?? 'left'), [tables])
+  const warmth = warm ? warmthMap(layout, heaters) : undefined
+  const sensitive = useMemo(() => sensitiveByTable(guests, plan.assignment), [guests, plan.assignment])
+  const estimate = useMemo(() => warm ? winterEstimate(layout, heaters, sensitive) : null, [warm, layout, heaters, sensitive])
+  const scoreBefore = useMemo(() => warm ? warmthScore(layout, [], sensitive) : null, [warm, layout, sensitive])
+  const scoreAfter = useMemo(() => warm ? warmthScore(layout, heaters, sensitive) : null, [warm, layout, heaters, sensitive])
+  function autoPlace(n: number) {
+    const added = placeHeaters(layout, heaters, sensitive, n)
+      .map((p, i) => ({ id: 'auto' + Date.now().toString(36) + i, ...p }))
+    if (added.length) setHeaters([...heaters, ...added])
+    setPlacing(false)
+    return added.length
+  }
+  const chilly = new Set(warm ? [...sensitive.keys()].filter(id => bandOf(warmth!.get(id) ?? 100) !== 'warm') : [])
   const [printing, setPrinting] = useState(false)
   const swap = useSwap(wedding, update, selectTable)
   const relay = usePhotoRelay(wedding, CHALLENGES, playing)
-  const MapView = spatial && !printing ? Hall3D : HallMap
+  const MapView = spatial && !printing && !warm ? Hall3D : HallMap
   const table = tables.find(t => t.id === tableId)
   const count = Object.keys(plan.assignment).length
   const seats = capacity(tables)
@@ -108,36 +137,51 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
         <button className="quiet" onClick={() => window.print()} aria-label="Print seating plan" title="Print map and table lists"><Printer/><span>Print plan</span></button>
         <div className="segment">
           <button aria-pressed={!spatial} onClick={() => setSpatial(false)}><Layers2 />2D</button>
-          <button aria-pressed={spatial} onClick={() => setSpatial(true)}><Box />3D</button>
+          <button aria-pressed={spatial && !warm} disabled={warm} title={warm ? 'The Warmth view is shown in 2D' : undefined} onClick={() => setSpatial(true)}><Box />3D</button>
         </div>
         <button className="quiet" onClick={expand} aria-label={expanded ? 'Exit focus mode' : 'Focus mode'} title="Toggle focus mode">
           {expanded ? <Minimize/> : <Maximize/>}</button>
       </div>
     </div>
     {swap.banner}
-    <div className={'hall-grid' + (playing || table ? ' with-panel' : '')}>
+    <div className={'hall-grid' + (playing || table || (estimate && !printing) ? ' with-panel' : '')}>
       <div className="hall-main">
         {printing && <h1>{title}{date && ' · ' + date}{wedding.sample && <small>Sample wedding · Seating plan</small>}</h1>}
         <Suspense fallback={<p>Opening hall…</p>}>
           <MapView tables={tables} guests={guests} assignment={plan.assignment} selected={playing || printing ? null : tableId}
-            ages={ages} relay={playing} matches={matches} highlighted={highlighted}
+            ages={ages} warmth={warmth} chilly={chilly} relay={playing}
+            heating={warm && !printing && !playing ? { layout, controls: heaterControls } : undefined} matches={matches} highlighted={highlighted}
             onSelect={id => { if (playing) endRelay(); selectTable(id) }}/>
         </Suspense>
         <div className="board-legend">
           {filtered && <button className="active-filter" onClick={clear}>{filterName} · {matches.size} <X/></button>}
-          <select aria-label="Seat colors" value={ages ? 'age' : 'group'} onChange={e => {
+          <select aria-label="Seat colors" value={colors} onChange={e => {
             sessionStorage.setItem('seat-colors', e.target.value)
-            setAges(e.target.value === 'age')
+            setColors(e.target.value)
           }}>
-            <option value="group">Groups</option><option value="age">Age groups</option>
+            <option value="group">Groups</option><option value="age">Age groups</option><option value="warmth">Warmth</option>
           </select>
-          {key.length <= 6 && key.map(([label, color]) => <span key={label}><i className="dot" style={{background:color}}/>{label}</span>)}
-          {!ages && count < seats && <span><i className="dot vacant"/>Free seat</span>}
+          {warm && <>
+            {(['cold', 'cool', 'warm'] as const).map(b => <span key={b}><i className={'dot band-dot ' + b}/>{BAND_WORDS[b]}
+              <small>{b === 'cold' ? 'below 40' : b === 'cool' ? '40–54' : '55+'}</small></span>)}
+            <span><i className="chill-key"><Snowflake/></i>Elders or infants at a cold or cool table: {chilly.size}</span>
+            <span className="estimate-note">Planning estimate, not a measured temperature.</span>
+          </>}
+          {!warm && key.length <= 6 && key.map(([label, color]) => <span key={label}><i className="dot" style={{background:color}}/>{label}</span>)}
+          {!warm && !ages && count < seats && <span><i className="dot vacant"/>Free seat</span>}
         </div>
       </div>
       {playing && <PhotoRelay relay={relay} close={endRelay}/>}
-      {!playing && table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
-        matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} swap={guest => {
+      {!playing && estimate && !printing && <div className="side-stack">
+        <WinterPanel estimate={estimate} controls={heaterControls} before={scoreBefore} after={scoreAfter} autoPlace={autoPlace}/>
+        {table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
+        matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} warmth={warmth?.get(table.id)} swap={guest => {
+          board.current?.scrollTo(0, 0)
+          swap.pick(guest)
+        }} source={swap.source}/>}
+      </div>}
+      {!playing && !(estimate && !printing) && table && <TableDetails table={table} tables={tables} seated={seatedAt(guests, plan.assignment, table.id)}
+        matches={matches} open={open} select={selectTable} sample={wedding.sample} ages={ages} warmth={warmth?.get(table.id)} swap={guest => {
           board.current?.scrollTo(0, 0)
           swap.pick(guest)
         }} source={swap.source}/>}
