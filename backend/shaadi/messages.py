@@ -43,6 +43,12 @@ FOOD = r"food|buffet|khana|khane|khaane|khaana|dessert|desserts|mithai|counter"
 ENTRANCE = r"entrance|entry|door|gate|darwaza|darwaze|darwaaze|main door|main gate"
 ZONE = rf"(?:the )?({FOOD}|{ENTRANCE})(?: area| side| counter| wali side| ki taraf)?"
 
+# "door"/"dur" after "se" is Hindi for far; "paas mat" is "not near". These never mean near.
+AWAY_HINT = re.compile(r"\b(?:se (?:door|dur|doori)|away|far|paas mat|pass mat|nazdeek mat|"
+                       r"kareeb mat|paas nahi|pass nahi|paas na|not near|not close|mat .*\b(?:paas|pass))\b")
+UNSURE_AWAY = ("This might mean near or away from a place, so nothing was picked. "
+               "Choose “Keep away from” or “Seat near” below.")
+
 SEAT_VERB = (r"(?:bithao|bitha do|bitha dena|bithana|bithaiye|bithayein|baithao|baitha do|"
              r"baithana|baithna hai|baithenge|baithegi|baithega|rakho|rakh do|rakhna|"
              r"rakhiye|karo|kar do|kar dena|please)")
@@ -187,7 +193,7 @@ def make_draft(roster: "Roster", source: str, kind: str, labels: list[str], **ex
 
 
 TABLE_REASON = ("I can't put guests at a particular table. The seating picks tables; "
-                "I can keep guests together, apart, or near the entrance or food.")
+                "I can keep guests together, apart, or near or away from the entrance or food.")
 NOT_SEATING_REASON = "This isn't a seating change, so it was left out."
 
 
@@ -245,6 +251,21 @@ def _parse(source: str, roster: Roster) -> tuple[str, dict]:
     if m:
         return draft("add", m[1], count=_num(m[2]))
 
+    # ---- away from a zone (before "near" and "apart": "gate se door" is far from the gate) ----
+    m = (re.fullmatch(rf"(.+?) ko (?:.+? )?{ZONE} se (?:door|dur|doori pe|door hi|bahut door)(?: \w+)*", s)
+         or re.fullmatch(rf"(.+?) ko (?:.+? )?{ZONE} (?:ke )?(?:paas|pass|nazdeek|kareeb|saamne) "
+                         rf"(?:mat|nahi|na|nahin)(?: \w+)*", s)
+         or re.fullmatch(rf"(?:seat |put |keep |place |sit )?(.+?) (?:away from|far from|far away from|"
+                         rf"not near|well away from) {ZONE}", s)
+         or re.fullmatch(rf"(?:don't|do not|dont|never) (?:put|seat|place|keep|sit) (.+?) (?:near|by|"
+                         rf"close to|next to|beside) {ZONE}", s)
+         or re.fullmatch(rf"(.+?) (?:shouldn't|should not|must not|mustn't|can't|cannot) (?:sit|be seated|be) "
+                         rf"(?:near|by|close to|next to) {ZONE}", s))
+    if m:
+        zone = "food" if re.fullmatch(FOOD, m[2]) else "entrance"
+        name = re.sub(r",.*$", "", m[1]).strip()
+        return draft("away", name, zone=zone)
+
     # ---- near a zone (before "together", since "ke paas" also means near a person) ----
     m = (re.fullmatch(rf"(?:seat |put |keep |place |sit )?(.+?) (?:near|by|close to|next to|at|"
                       rf"beside) {ZONE}", s)
@@ -253,6 +274,8 @@ def _parse(source: str, roster: Roster) -> tuple[str, dict]:
          or re.fullmatch(rf"(.+?) (?:should|must|need to|needs to|wants to|want to) (?:sit|be seated|be) "
                          rf"(?:near|by|close to|next to) {ZONE}", s))
     if m:
+        if AWAY_HINT.search(s):
+            return "draft", {"source": source, "issue": UNSURE_AWAY}
         zone = "food" if re.fullmatch(FOOD, m[2]) else "entrance"
         return draft("near", m[1], zone=zone)
 

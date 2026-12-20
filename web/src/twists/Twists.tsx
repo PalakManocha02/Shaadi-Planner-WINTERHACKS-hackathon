@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Clapperboard, Dice5, History, LoaderCircle,
-  MessageCircle, Plus, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
+  Flame, MessageCircle, Plus, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
 import { capacity, SIDE_NAMES } from '../seating'
 import { api, ApiError } from '../api'
 import { RequestInbox } from '../components/Requests'
@@ -19,9 +19,11 @@ interface Props {
   onUpdate: (w: WeddingView) => void
   pass: (id: string) => void
   start?: Scenario
+  /** Open the Warmth view with a heater placed near this table. Nobody is re-seated. */
+  warmNear?: (table: number) => void
 }
 
-export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
+export function Twists({ wedding: w, guests, onUpdate, pass, start, warmNear }: Props) {
   const [scene, setScene] = useState<Scenario | undefined>(start)
   const [receipt, setReceipt] = useState(false)
   const [held, setHeld] = useState<string[]>([])
@@ -33,6 +35,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
   const [inboxKey, setInboxKey] = useState(0)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [heaterTable, setHeaterTable] = useState<number | null>(null)
   const [short, setShort] = useState(0)
   const [stale, setStale] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -73,6 +76,7 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
     try { await job() }
     catch (e) {
       setError(e instanceof Error ? e.message : 'Could not complete the request.')
+      setHeaterTable(e instanceof ApiError && e.body.clash?.kind === 'access_away' ? e.body.clash.heater_table ?? null : null)
       if (e instanceof ApiError && e.body.clash?.kind === 'seats_short') setShort(e.body.clash.seats_short ?? 0)
       if (e instanceof ApiError && e.status === 409) setStale(true)
       if (e instanceof ApiError && e.status === 410) setTakes([])
@@ -92,7 +96,8 @@ export function Twists({ wedding: w, guests, onUpdate, pass, start }: Props) {
   const additions = requests.filter(r => r.type === 'add')
   const fit = additions.length === 1 && short > 0 ? additions[0].count - short : 0
   const alert = (error || stale) && <div role="alert" className="error">
-    {error || 'The live wedding changed.'} {stale && <button className="quiet" onClick={() => location.reload()}>Reload wedding</button>}
+    {error || 'The live wedding changed.'} {error && heaterTable && warmNear && <button className="quiet" onClick={() => warmNear(heaterTable)}>
+      <Flame/>Add a heater near Table {heaterTable}</button>} {stale && <button className="quiet" onClick={() => location.reload()}>Reload wedding</button>}
     {scene && fit > 0 && <button className="quiet" onClick={() => {
       const rules = scene.rules.map(r => r === additions[0] ? { ...r, count: fit } : r)
       setScene({ ...scene, rules })

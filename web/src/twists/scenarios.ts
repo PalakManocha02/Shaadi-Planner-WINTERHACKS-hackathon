@@ -46,7 +46,7 @@ export function toRule(d: Draft, guests: Guest[] = []): Request {
   return {
     type: d.type, guests: [...new Set(people)],
     families: targets.filter(t => t.startsWith('f:')).map(t => t.slice(2)),
-    count: d.type === 'add' ? d.count : null, zone: d.type === 'near' ? d.zone : null,
+    count: d.type === 'add' ? d.count : null, zone: d.type === 'near' || d.type === 'away' ? d.zone : null,
   }
 }
 
@@ -60,6 +60,7 @@ export function describe(rule: Rule, guests: Guest[]) {
   const names = [...rule.families.map(f => f + ' family'),
     ...rule.guests.map(id => guests.find(g => g.id === id)?.name ?? id)].join(' & ')
   if (rule.type === 'near') return names + ' near the ' + rule.zone
+  if (rule.type === 'away') return names + ' away from the ' + rule.zone
   if (rule.type === 'add') return '+' + (rule.count || rule.names.length) + ' · ' + names
   if (rule.type === 'cancel') return names + ' cancelled'
   return names + ' ' + rule.type

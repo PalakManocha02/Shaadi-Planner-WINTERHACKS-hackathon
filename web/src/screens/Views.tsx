@@ -49,14 +49,16 @@ export function GuestList({ wedding, visible, open }: Props) {
   )
 }
 
+const NO_3D = '3D is off in Warmth: heaters and warmth colours are drawn on the 2D map.'
 const Hall3D = lazy(() => import('../components/Hall3D').then(m => ({ default: m.Hall3D })))
 
 export function Seating({ wedding, visible, open, tableId, selectTable, title, date, expanded, expand,
-  update, filterName, clear, playing, endRelay, readOnly }: Props & {
+  update, filterName, clear, playing, endRelay, readOnly, onColors }: Props & {
   playing: boolean; endRelay: () => void
   tableId: number | null; selectTable: (id: number | null) => void
   title: string; date: string; expanded: boolean; expand: () => void
   update: (w: WeddingView) => void; filterName: string; clear: () => void; readOnly?: boolean
+  onColors?: (colors: string) => void
 }) {
   const { plan, tables, guests } = wedding
   const [spatial, pickSpatial] = useState(() => sessionStorage.getItem('hall-view') === '3d')
@@ -92,6 +94,9 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
     return added.length
   }
   const chilly = new Set(warm ? [...sensitive.keys()].filter(id => bandOf(warmth!.get(id) ?? 100) !== 'warm') : [])
+  const chillyPeople = [...chilly].reduce((n, id) => n + (sensitive.get(id)?.elders ?? 0) + (sensitive.get(id)?.infants ?? 0), 0)
+  const chillyLabel = chilly.size === 0 ? 'Every elder and infant is at a Warm table'
+    : `${chillyPeople} ${chillyPeople === 1 ? 'elder or infant' : 'elders and infants'} at ${chilly.size} cold or cool ${chilly.size === 1 ? 'table' : 'tables'}`
   const [printing, setPrinting] = useState(false)
   const swap = useSwap(wedding, update, selectTable)
   const relay = usePhotoRelay(wedding, CHALLENGES, playing)
@@ -137,7 +142,8 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
         <button className="quiet" onClick={() => window.print()} aria-label="Print seating plan" title="Print map and table lists"><Printer/><span>Print plan</span></button>
         <div className="segment">
           <button aria-pressed={!spatial} onClick={() => setSpatial(false)}><Layers2 />2D</button>
-          <button aria-pressed={spatial && !warm} disabled={warm} title={warm ? 'The Warmth view is shown in 2D' : undefined} onClick={() => setSpatial(true)}><Box />3D</button>
+          <button aria-pressed={spatial && !warm} disabled={warm} aria-describedby={warm ? 'no-3d' : undefined}
+            title={warm ? NO_3D : undefined} onClick={() => setSpatial(true)}><Box />3D</button>
         </div>
         <button className="quiet" onClick={expand} aria-label={expanded ? 'Exit focus mode' : 'Focus mode'} title="Toggle focus mode">
           {expanded ? <Minimize/> : <Maximize/>}</button>
@@ -158,14 +164,15 @@ export function Seating({ wedding, visible, open, tableId, selectTable, title, d
           <select aria-label="Seat colors" value={colors} onChange={e => {
             sessionStorage.setItem('seat-colors', e.target.value)
             setColors(e.target.value)
+            onColors?.(e.target.value)
           }}>
             <option value="group">Groups</option><option value="age">Age groups</option><option value="warmth">Warmth</option>
           </select>
           {warm && <>
             {(['cold', 'cool', 'warm'] as const).map(b => <span key={b}><i className={'dot band-dot ' + b}/>{BAND_WORDS[b]}
               <small>{b === 'cold' ? 'below 40' : b === 'cool' ? '40–54' : '55+'}</small></span>)}
-            <span><i className="chill-key"><Snowflake/></i>Elders or infants at a cold or cool table: {chilly.size}</span>
-            <span className="estimate-note">Planning estimate, not a measured temperature.</span>
+            <span><i className="chill-key"><Snowflake/></i>{chillyLabel}</span>
+            <span className="estimate-note">Planning estimate, not a measured temperature. <span id="no-3d">{NO_3D}</span></span>
           </>}
           {!warm && key.length <= 6 && key.map(([label, color]) => <span key={label}><i className="dot" style={{background:color}}/>{label}</span>)}
           {!warm && !ages && count < seats && <span><i className="dot vacant"/>Free seat</span>}

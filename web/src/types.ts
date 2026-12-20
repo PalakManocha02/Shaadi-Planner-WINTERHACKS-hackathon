@@ -29,7 +29,7 @@ export interface Table {
   stroller_space: boolean
 }
 
-export type RuleType = 'cancel' | 'add' | 'apart' | 'together' | 'near'
+export type RuleType = 'cancel' | 'add' | 'apart' | 'together' | 'near' | 'away'
 
 export interface Rule {
   id: string
@@ -119,6 +119,9 @@ export interface Clash {
   seats_short: number | null
   rule_id: string | null
   rule_ids: string[]
+  /** For a "keep away" request the guest's step-free needs rule out: warm their table instead. */
+  guest_id?: string | null
+  heater_table?: number | null
 }
 
 export type HallSide = 'left' | 'right' | 'back'

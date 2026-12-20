@@ -25,7 +25,7 @@ export const BASE = 70
 export const GATE_CHILL = 50
 export const CORNER_CHILL = 10
 export const HEATER_BOOST = 50
-export const HEATER_REACH = 2.5
+export const HEATER_REACH = 1.5
 export const HEATER_CAP = 60
 export const COOL_FROM = 40
 export const WARM_FROM = 55
@@ -206,4 +206,15 @@ export function warmthScore(l: Layout, heaters: Point[], sensitive: Sensitive) {
     if (bandOf(warmth.get(id) ?? 100) === 'warm') warm += n
   }
   return total ? { warm, total, percent: Math.round(warm / total * 100) } : null
+}
+
+/** The allowed spot that warms one table most, or null if that table already has a heater beside it. */
+export function heaterNear(l: Layout, tableId: number, heaters: Point[] = []): Point | null {
+  const t = l.tables.find(x => x.id === tableId)
+  if (!t) return null
+  const p = centre(t)
+  if (heaters.some(h => dist(h, p) <= 0.75)) return null
+  let best: Point | null = null
+  for (const s of candidateSpots(l, heaters)) if (!best || dist(s, p) < dist(best, p) - 1e-9) best = s
+  return best
 }

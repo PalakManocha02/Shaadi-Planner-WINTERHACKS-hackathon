@@ -53,7 +53,7 @@ def _actual(result: dict) -> dict:
         drafts.append({
             "type": d["type"], "targets": [set(c) for c in d["choices"]],
             "count": d.get("count") if d["type"] == "add" else None,
-            "zone": d.get("zone") if d["type"] == "near" else None,
+            "zone": d.get("zone") if d["type"] in ("near", "away") else None,
             "question": "question" in d,
         })
     return {"drafts": drafts, "not_handled": len(result.get("not_handled", [])),

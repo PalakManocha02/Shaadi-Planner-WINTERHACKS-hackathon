@@ -33,7 +33,7 @@ from .hall import NEAR_DANCE_FLOOR, build_hall, parse_hall
 from .models import AGE_GROUPS, HALL_COLUMNS, HALL_ROWS, MAX_GUESTS, Guest, Rule, Table
 from .wedding import Move, NoPlan, Plan, StalePlan, Wedding
 
-RULE_TYPES = {"cancel", "add", "apart", "together", "near"}
+RULE_TYPES = {"cancel", "add", "apart", "together", "near", "away"}
 MAX_MESSAGE = 1000
 
 
@@ -207,12 +207,12 @@ def _ids(values: Any, key: str) -> list[str]:
 
 def _rule_from_client(d: Any, n: int, w: Wedding) -> Rule:
     if not isinstance(d, dict) or not isinstance(d.get("type"), str) or d["type"] not in RULE_TYPES:
-        raise ValueError("Each rule needs a type: cancel, add, apart, together or near.")
+        raise ValueError("Each rule needs a type: cancel, add, apart, together, near or away.")
     count = d.get("count")
     if count is not None and (type(count) is not int or not 0 < count <= MAX_GUESTS):
         raise ValueError(f"A rule's count must be a whole number from 1 to {MAX_GUESTS}.")
-    if d["type"] == "near" and d.get("zone") not in ("entrance", "food"):
-        raise ValueError("A near rule's zone must be entrance or food.")
+    if d["type"] in ("near", "away") and d.get("zone") not in ("entrance", "food"):
+        raise ValueError(f"A {d['type']} rule's zone must be entrance or food.")
 
     guests = _ids(d.get("guests", []), "guests")
     families = _ids(d.get("families", []), "families")

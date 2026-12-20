@@ -160,13 +160,13 @@ class Wedding:
         guests, cancelled, added = apply_roster(self.guests, new_rules)
         attending = {g.id: g.family.lower() for g in guests if g.status == "coming"}
         for r in new_rules:
-            if r.type in ("near", "together", "apart") and (
+            if r.type in ("near", "away", "together", "apart") and (
                 not set(r.guests) <= attending.keys()
                 or any(f.lower() not in attending.values() for f in r.families)
             ):
                 raise ValueError("A seating request includes someone who is cancelling. Check the requests.")
         active = {r.id for r in self.rules if r.status == "approved"
-                  and r.type in ("near", "together", "apart")}
+                  and r.type in ("near", "away", "together", "apart")}
         if not set(release) <= active:
             raise ValueError("Only active seating rules can be released.")
         all_rules = [replace(r, status="rejected") if r.id in release else r
@@ -229,7 +229,7 @@ class Wedding:
                 continue
             reason = MAKE_SPACE
             for r in new_rules:
-                if r.type in ("apart", "together", "near") and (
+                if r.type in ("apart", "together", "near", "away") and (
                         gid in r.guests or fam[gid] in {f.lower() for f in r.families}):
                     reason = plain_sentence(r, names)
                     break
