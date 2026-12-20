@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, api } from './api'
+import { ApiError, api, setViewAs } from './api'
+import { Welcome } from './screens/Welcome'
 import { Workspace } from './screens/Workspace'
 import { StartScreen } from './screens/StartScreen'
-import type { WeddingView } from './types'
+import type { Role, WeddingView } from './types'
 
 const HASH = /^#\/w\/([A-Za-z0-9_-]{10,64})$/
+
+const onWelcome = () => window.location.hash === '#/welcome'
 
 function currentWeddingId() {
   return window.location.hash.match(HASH)?.[1] ?? null
@@ -12,6 +15,9 @@ function currentWeddingId() {
 
 export default function App() {
   const [id, setId] = useState(currentWeddingId)
+  const [welcome, setWelcome] = useState(onWelcome)
+  const [choosing, setChoosing] = useState<Role | null>(null)
+  const [welcomeError, setWelcomeError] = useState('')
   const [wedding, setWedding] = useState<WeddingView | null>(null)
   const [lost, setLost] = useState<string | null>(null)
   const sample = useRef<Promise<WeddingView> | null>(null)
@@ -19,6 +25,7 @@ export default function App() {
   useEffect(() => {
     function syncLink() {
       const next = currentWeddingId()
+      setWelcome(onWelcome())
       setId(next)
       // Keep the creation response (including CSV warnings) when opening a new hall.
       setWedding((w) => w?.id === next ? w : null)
@@ -29,7 +36,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (wedding || lost) return
+    if (wedding || lost || welcome) return
     let active = true
     const load = id ? api.get(id) : (sample.current ??= api.openSample())
     load
@@ -47,7 +54,22 @@ export default function App() {
         setLost(e instanceof ApiError ? e.message : 'Something went wrong. Try again.')
       })
     return () => { active = false }
-  }, [id, wedding, lost])
+  }, [id, wedding, lost, welcome])
+
+  /** A role from the Welcome screen: open a fresh sample in that role's start screen. Back returns to Welcome. */
+  function choose(role: Role) {
+    setChoosing(role)
+    setWelcomeError('')
+    setViewAs('planner')
+    api.openSample().then(async planned => {
+      setViewAs(role)
+      const w = role === 'planner' ? planned : await api.get(planned.id)
+      sessionStorage.setItem('start-screen', role)
+      setWelcome(false)
+      open(w)
+    }).catch(e => setWelcomeError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'))
+      .finally(() => setChoosing(null))
+  }
 
   function open(w: WeddingView) {
     setWedding(w)
@@ -61,6 +83,7 @@ export default function App() {
     if (currentWeddingId() === next.id) setWedding(next)
   }
 
+  if (welcome) return <Welcome choose={choose} busy={choosing} error={welcomeError}/>
   if (wedding) return <Workspace key={wedding.id} wedding={wedding} onOpen={open} onUpdate={update} />
   if (lost) return <StartScreen onOpen={open} reason={lost} />
   return <p className="loading" role="status">Opening the wedding…</p>
